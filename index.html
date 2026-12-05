@@ -167,6 +167,7 @@ textarea{width:100%;min-height:140px;border-radius:10px;border:1px solid var(--l
  </div>
  <div id="tbl"></div>
  <div id="unk"></div>
+ <div id="skuSw"></div>
 
  <details id="expD">
   <summary>Lista esperada da nota / romaneio (opcional)</summary>
@@ -313,7 +314,7 @@ function render(){
   return '<tr><td>'+esc(label(p))+tg+'</td><td class="sku">'+(p.sku?esc(p.sku):'<span class="pill">sem SKU</span>')+'</td><td class="num">'+c.ok+'</td><td class="num '+(c.av?'avn':'')+'">'+c.av+'</td><td class="num"><b>'+t+'</b></td>'+(hasExp?'<td class="num">'+(e??'—')+'</td><td class="num">'+d+'</td>':'')+'<td class="num">'+p.est+'</td><td><span class="adj"><button data-a="ok-" data-k="p:'+p.id+'" aria-label="Tirar uma sem avaria">−ok</button><button data-a="mv" data-k="p:'+p.id+'" aria-label="Passar uma para avaria">→av</button><button data-a="av-" data-k="p:'+p.id+'" aria-label="Tirar uma com avaria">−av</button></span></td></tr>'}).join('')+'</tbody></table></div>';
  const un=Object.entries(S.c).filter(([k,c])=>k.startsWith('u:')&&c.ok+c.av>0);
  const opts='<option value="">Vincular a qual produto?</option>'+P.map(([nm,vs])=>'<optgroup label="'+esc(nm)+'">'+vs.map(v=>'<option value="'+v[0]+'">'+esc(v[2]+' '+v[3]+(v[1]?' · '+v[1]:' · sem SKU'))+'</option>').join('')+'</optgroup>').join('');
- $('unk').innerHTML=un.length?'<div class="unk"><h2>Códigos não encontrados no Bling</h2><p class="note" style="margin-top:-6px">Pode ser o código de barras (EAN) da etiqueta em vez do SKU. Vincule uma vez e os próximos bipes desse código já caem no produto certo, em todos os lotes. Mudou o SKU no Bling agora há pouco? <button class="catb" style="min-height:36px">Atualizar SKUs do Bling</button></p>'+un.map(([k,c])=>'<div class="r"><b>'+esc(k.slice(2))+'</b><span class="pill">'+c.ok+' ok · '+c.av+' avaria</span><select data-u="'+esc(k)+'" aria-label="Vincular código">'+opts+'</select><button data-a="del" data-k="'+esc(k)+'">Descartar</button></div>').join('')+'</div>':'';
+ $('unk').innerHTML=un.length?'<div class="unk"><h2>Códigos não encontrados no Bling</h2><p class="note" style="margin-top:-6px">Pode ser o código de barras (EAN) da etiqueta em vez do SKU. Vincule uma vez e os próximos bipes desse código já caem no produto certo, em todos os lotes. Mudou o SKU no Bling agora há pouco? <button class="catb" style="min-height:36px">Atualizar SKUs do Bling</button></p>'+un.map(([k,c])=>'<div class="r"><b>'+esc(k.slice(2))+'</b><span class="pill">'+c.ok+' ok · '+c.av+' avaria</span><select data-u="'+esc(k)+'" aria-label="Vincular código">'+opts+'</select><button data-a="del" data-k="'+esc(k)+'">Descartar</button></div>').join('')+'</div>':'';$('skuSw').innerHTML=swapPanel();
  if($('lotes').classList.contains('on'))renderLotes();if($('rel')&&$('rel').classList.contains('on'))renderRel();
 }
 
@@ -714,6 +715,37 @@ $('suGo').onclick=async()=>{const now=Date.now();const exp={};SU.sel.forEach((v,
  M.rec=rec;M.nome=rec.ident;S.exp=exp;if(SU.nf)M.nfPend=SU.nf;else if(SU.nfTirar){M.nfPend=false;M.nf=null}$('expT').value='';$('expM').textContent='';
  $('setup').classList.remove('on');$('last').className='last';$('last').innerHTML='<div class="q">'+(totals().ok+totals().av+totals().un)+'</div><div><div class="n">'+esc(M.nome)+'</div><div class="m">Recebimento confirmado em '+esc(new Date(now).toLocaleString('pt-BR'))+' · '+rec.sel.length+' variações selecionadas. Pode bipar.</div></div>';
  setMode('ok');save();render();$('code').focus()};
+/* código do fornecedor diferente do SKU do Bling: o site só sugere; a troca no Bling acontece só depois do gestor aceitar */
+var DISM=new Set(JSON.parse(localStorage.getItem('conf-sku-ign')||'[]')),SWAPPING=false;
+const nk=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function swapCands(){const out=[],seen=new Set(),ids=new Set(sendIds());
+ const add=(pid,code,src)=>{const p=BYID.get(pid);code=String(code||'').trim();if(!p||!code||nk(code)===nk(p.sku))return;const key=pid+'|'+code;if(seen.has(key)||DISM.has(key))return;seen.add(key);
+  const dup=CAT.find(q=>q.id!==pid&&q.sku&&nk(q.sku)===nk(code));out.push({pid,p,code,src,dup,key,ok:/^[A-Za-z0-9._\-\/]{1,60}$/.test(code)})};
+ Object.entries(MAP).forEach(([raw,pid])=>{if(ids.has(+pid))add(+pid,raw,'código bipado na etiqueta')});
+ const nf=nfOf();if(nf){const cnt={};Object.values(nf.itens||{}).forEach(i=>String(i.cod||'').split(', ').filter(Boolean).forEach(c=>cnt[c]=(cnt[c]||0)+1));
+  Object.entries(nf.itens||{}).forEach(([pid,i])=>{const cs=String(i.cod||'').split(', ').filter(Boolean);if(cs.length===1&&cnt[cs[0]]===1)add(+pid,cs[0],'código na nota fiscal')})}
+ return out}
+function swapPanel(){const c=swapCands();if(!c.length)return'';
+ return '<div class="unk sendp" style="background:var(--card);border-color:var(--line)"><h2>Código do fornecedor diferente do SKU no Bling</h2><p class="note" style="margin-top:-6px">Estes produtos chegaram com um código diferente do SKU cadastrado no Bling. <b>Nada muda no Bling sozinho:</b> o gestor decide, um por um, se troca o SKU no Bling para o código do fornecedor. Se não quiser trocar, clique em Ignorar.</p>'+
+ c.map(x=>'<div class="r"><span style="flex:1 1 260px"><b>'+esc(label(x.p))+'</b><br><span class="note">'+esc(x.src)+'</span></span><span class="sku">'+esc(x.p.sku||'sem SKU')+' → <b>'+esc(x.code)+'</b></span>'+
+  (x.dup?'<span class="d-neg" style="font-size:13px">o código já é SKU de '+esc(label(x.dup))+'</span>':!x.ok?'<span class="d-neg" style="font-size:13px">código com caracteres que o Bling não aceita</span>':'<button data-swap="'+esc(x.key)+'"'+(SWAPPING?' disabled':'')+'>Trocar no Bling…</button>')+
+  '<button data-swign="'+esc(x.key)+'">Ignorar</button></div>').join('')+'</div>'}
+function trocarSku(key){if(PAPEL!=='gestor'){needGestor('Só o gestor troca SKU no Bling.',()=>trocarSku(key));return}
+ const x=swapCands().find(c=>c.key===key);if(!x||x.dup||!x.ok)return;
+ ask('Trocar o SKU no Bling?','<table class="sumt"><tr><td>Produto</td><td><b>'+esc(label(x.p))+'</b></td></tr><tr><td>SKU atual no Bling</td><td class="sku">'+esc(x.p.sku||'sem SKU')+'</td></tr><tr><td>Novo SKU</td><td class="sku"><b>'+esc(x.code)+'</b></td></tr><tr><td>De onde veio</td><td>'+esc(x.src)+'</td></tr></table>'+
+  '<div class="alert w"><b>Isso altera o cadastro do produto no Bling.</b> Etiquetas, anúncios em marketplaces e integrações que usam o SKU antigo (<span class="sku">'+esc(x.p.sku||'')+'</span>) deixam de reconhecê-lo. Só troque se o código novo for o definitivo. Para voltar, é preciso trocar de novo.</div>'+
+  '<label for="swM">Motivo (opcional)</label><input id="swM" class="inp" style="width:100%" maxlength="300" placeholder="Ex.: fornecedor passou a etiquetar com este código">'+
+  '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="swOk" style="width:20px;height:20px"> Confirmo a troca do SKU no Bling.</label><p id="swE" class="note"></p>',()=>{},'swOk');
+ $('dYes').textContent='Trocar SKU no Bling';
+ $('dYes').onclick=async()=>{if(!$('swOk').checked){$('swE').innerHTML='<span class="d-neg">Marque a confirmação.</span>';return}
+  $('dYes').disabled=true;SWAPPING=true;let r;try{r=await fnCall({acao:'trocar_sku',pid:x.pid,de:x.p.sku||'',para:x.code,origem:x.src,lote:M.id,motivo:$('swM').value.trim()})}catch(e){$('dYes').disabled=false;SWAPPING=false;if(e.code!=='sessao')$('swE').textContent='Sem conexão agora. Tente de novo.';return}
+  $('dYes').disabled=false;SWAPPING=false;
+  if(r.erro){$('swE').innerHTML='<span class="d-neg">'+esc(r.erro==='escopo'?'O Bling não deixou alterar o produto: falta liberar a permissão de alterar Produtos no aplicativo do Bling e conectar de novo.':r.erro==='duplicado'?'Esse código já é SKU de '+r.dup.nome+'.':r.erro==='sku_mudou'?'O SKU desse produto mudou ('+r.atual+'). Atualize os SKUs do Bling e tente de novo.':r.erro==='nao_conectado'||r.erro==='reconectar'?'O acesso ao Bling precisa ser conectado de novo.':r.erro==='verificar'?(r.msg||'Sem resposta do Bling')+'.':'Não deu: '+(r.msg||r.erro)+'.')+'</span>';return}
+  $('dlg').classList.remove('on');try{const d=await rpc('app_inicio',{p_token:TOKEN});applyInicio(d,true);lastFull=Date.now();recompute();reResolve()}catch(e){}render();
+  aviso('SKU trocado no Bling: '+label(x.p)+' agora é '+x.code+'.')}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-swap],[data-swign]');if(!b)return;
+ if(b.dataset.swap){if(!SWAPPING)trocarSku(b.dataset.swap);return}
+ DISM.add(b.dataset.swign);localStorage.setItem('conf-sku-ign',JSON.stringify([...DISM]));render()});
 /* começar pela nota fiscal: foto da DANFE (lida por IA no servidor) ou XML; o gestor confere a leitura e o casamento com os SKUs */
 let NFR=null;
 function nfMsg(h){$('nfInfo').innerHTML=h}
