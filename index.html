@@ -135,7 +135,7 @@ textarea{width:100%;min-height:140px;border-radius:10px;border:1px solid var(--l
 <body>
 <div class="strip"><div class="wrap">
  <div>Lote: <b id="lNome">Novo lote</b> <span id="lTag" class="tag t-aberta">Aberto</span> <span id="lMeta" class="note" style="color:#e6f5c8bb"></span></div>
- <div style="display:flex;gap:8px;flex-wrap:wrap"><span id="who"></span><button id="btnSair">Sair</button><button id="btnCat">Recarregar catálogo</button><button id="btnRel">Relatório</button><button id="btnLotes">Lotes salvos</button><button id="btnEditRec">Editar recebimento</button><button id="btnNovo">+ Novo recebimento</button></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><span id="who"></span><button id="btnSair">Sair</button><button id="btnCat">Atualizar SKUs do Bling</button><button id="btnRel">Relatório</button><button id="btnLotes">Lotes salvos</button><button id="btnEditRec">Editar recebimento</button><button id="btnNovo">+ Novo recebimento</button></div>
 </div></div>
 
 <section id="scan" class="band">
@@ -302,7 +302,7 @@ function render(){
   return '<tr><td>'+esc(label(p))+tg+'</td><td class="sku">'+(p.sku?esc(p.sku):'<span class="pill">sem SKU</span>')+'</td><td class="num">'+c.ok+'</td><td class="num '+(c.av?'avn':'')+'">'+c.av+'</td><td class="num"><b>'+t+'</b></td>'+(hasExp?'<td class="num">'+(e??'—')+'</td><td class="num">'+d+'</td>':'')+'<td class="num">'+p.est+'</td><td><span class="adj"><button data-a="ok-" data-k="p:'+p.id+'" aria-label="Tirar uma sem avaria">−ok</button><button data-a="mv" data-k="p:'+p.id+'" aria-label="Passar uma para avaria">→av</button><button data-a="av-" data-k="p:'+p.id+'" aria-label="Tirar uma com avaria">−av</button></span></td></tr>'}).join('')+'</tbody></table></div>';
  const un=Object.entries(S.c).filter(([k,c])=>k.startsWith('u:')&&c.ok+c.av>0);
  const opts='<option value="">Vincular a qual produto?</option>'+P.map(([nm,vs])=>'<optgroup label="'+esc(nm)+'">'+vs.map(v=>'<option value="'+v[0]+'">'+esc(v[2]+' '+v[3]+(v[1]?' · '+v[1]:' · sem SKU'))+'</option>').join('')+'</optgroup>').join('');
- $('unk').innerHTML=un.length?'<div class="unk"><h2>Códigos não encontrados no Bling</h2><p class="note" style="margin-top:-6px">Pode ser o código de barras (EAN) da etiqueta em vez do SKU. Vincule uma vez e os próximos bipes desse código já caem no produto certo, em todos os lotes. Mudou o SKU no Bling agora há pouco? Peça ao Claude para atualizar e depois <button class="catb" style="min-height:36px">Recarregar catálogo</button></p>'+un.map(([k,c])=>'<div class="r"><b>'+esc(k.slice(2))+'</b><span class="pill">'+c.ok+' ok · '+c.av+' avaria</span><select data-u="'+esc(k)+'" aria-label="Vincular código">'+opts+'</select><button data-a="del" data-k="'+esc(k)+'">Descartar</button></div>').join('')+'</div>':'';
+ $('unk').innerHTML=un.length?'<div class="unk"><h2>Códigos não encontrados no Bling</h2><p class="note" style="margin-top:-6px">Pode ser o código de barras (EAN) da etiqueta em vez do SKU. Vincule uma vez e os próximos bipes desse código já caem no produto certo, em todos os lotes. Mudou o SKU no Bling agora há pouco? <button class="catb" style="min-height:36px">Atualizar SKUs do Bling</button></p>'+un.map(([k,c])=>'<div class="r"><b>'+esc(k.slice(2))+'</b><span class="pill">'+c.ok+' ok · '+c.av+' avaria</span><select data-u="'+esc(k)+'" aria-label="Vincular código">'+opts+'</select><button data-a="del" data-k="'+esc(k)+'">Descartar</button></div>').join('')+'</div>':'';
  if($('lotes').classList.contains('on'))renderLotes();if($('rel')&&$('rel').classList.contains('on'))renderRel();
 }
 
@@ -577,15 +577,26 @@ function diffCat(oldC,newP){const o=new Map(oldC.map(p=>[p.id,p]));const ch=[],n
  oldC.forEach(p=>{if(!seen.has(p.id)&&!p.inativo)gone.push(label(p))});return{ch,nw,gone}}
 function reResolve(){if(M.status!=='aberta'||!M.rec)return 0;let moved=0;for(const k of Object.keys(S.c)){if(!k.startsWith('u:'))continue;const raw=k.slice(2);const p=MAP[raw]?BYID.get(MAP[raw]):(BYSKU.get(raw)||BYSKU.get(strip(raw)));if(!p)continue;const c=S.c[k];moved+=c.ok+c.av;op({t:'rekey',lote:M.id,de:k,para:'p:'+p.id})}return moved}
 function catLabel(){const b=$('btnCat');if(b)b.title='Catálogo: '+CATINFO.fonte+' · '+fmt(CATINFO.em)}
+const FN=SB+'/functions/v1/bling-sync';
+async function fnCall(body){let r;try{r=await fetch(FN,{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify(Object.assign({token:TOKEN},body))})}catch(e){throw{code:'rede'}}
+ let d=null;try{d=await r.json()}catch(e){}if(r.status===401){sessaoExpirou();throw{code:'sessao'}}if(!d)throw{code:'http',message:'HTTP '+r.status};return d}
 let catBusy=false;
-async function refreshCatalog(){if(catBusy)return;catBusy=true;const b=$('btnCat');b.disabled=true;b.textContent='Carregando…';let msg='';
- try{const d=await rpc('app_inicio',{p_token:TOKEN});const old=CAT.slice();let df={ch:[],nw:[],gone:[]};if(d.catalogo&&d.catalogo.P)df=diffCat(old,d.catalogo.P);
-  const prevMap=JSON.stringify(MAP);applyInicio(d,true);lastFull=Date.now();recompute();const moved=reResolve();render();
-  msg='<p><b>'+CAT.filter(p=>!p.inativo).length+' variações no catálogo</b>, atualizado do Bling em '+esc(fmt(CATINFO.em))+'.</p>'+(df.ch.length?'<div class="alert i"><b>SKUs alterados ('+df.ch.length+'):</b><br>'+df.ch.map(esc).join('<br>')+'</div>':'')+(df.nw.length?'<div class="alert i"><b>Novas variações ('+df.nw.length+'):</b><br>'+df.nw.slice(0,10).map(esc).join('<br>')+'</div>':'')+(df.gone.length?'<div class="alert w"><b>Não aparecem mais como ativas ('+df.gone.length+'):</b><br>'+df.gone.slice(0,10).map(esc).join('<br>')+'</div>':'')+(moved?'<div class="alert i"><b>'+moved+' peça(s) que estavam como “não encontradas” foram reconhecidas.</b></div>':'')+
-   '<div class="alert w">Mudou um SKU no Bling agora há pouco? Peça no chat do Claude: <b>“atualize os SKUs da conferência”</b>. Quando ele avisar que terminou, clique aqui de novo.</div>'}
- catch(e){msg='<p>Sem conexão com o banco agora. Os SKUs atuais continuam valendo.</p>'}
- b.disabled=false;b.textContent='Recarregar catálogo';catBusy=false;
- ask('Catálogo de SKUs',msg,()=>{});$('dYes').style.display='none';$('dNo').textContent='Fechar'}
+async function refreshCatalog(){if(catBusy)return;catBusy=true;const b=$('btnCat');b.disabled=true;b.textContent='Buscando no Bling…';let msg='',conectar=false;
+ try{const s=await fnCall({acao:'atualizar'});
+  if(s.erro==='sem_chave')msg='<p><b>O site ainda não está ligado ao Bling.</b> Falta o gestor cadastrar o aplicativo no Bling e colar a chave no Supabase (passo a passo com o Claude).</p><p class="note">Enquanto isso, peça no chat do Claude: “atualize os SKUs da conferência”. Os SKUs atuais continuam valendo.</p>';
+  else if(s.erro==='nao_conectado'||s.erro==='reconectar'){conectar=true;msg='<p><b>'+(s.erro==='reconectar'?'O acesso ao Bling expirou.':'Falta autorizar o acesso ao Bling (só uma vez).')+'</b> '+(PAPEL==='gestor'?'Clique em “Conectar o Bling”, entre no Bling e autorize.':'Peça ao gestor para clicar em “Atualizar SKUs do Bling” e depois em “Conectar o Bling”.')+'</p><p class="note">Os SKUs atuais continuam valendo.</p>'}
+  else if(s.erro)msg='<p>Não deu para buscar no Bling agora: '+esc(s.msg||s.erro)+'.</p><p class="note">Os SKUs atuais continuam valendo. Tente de novo em alguns segundos.</p>';
+  else{const old=CAT.slice(),un0=totals().un;const d=await rpc('app_inicio',{p_token:TOKEN});const df=d.catalogo&&d.catalogo.P?diffCat(old,d.catalogo.P):{ch:[],nw:[],gone:[]};
+   applyInicio(d,true);lastFull=Date.now();recompute();reResolve();const moved=Math.max(0,un0-totals().un);render();
+   msg='<p><b>SKUs atualizados direto do Bling</b> agora ('+CAT.filter(p=>!p.inativo).length+' variações).</p>'+(df.ch.length?'<div class="alert i"><b>SKUs alterados ('+df.ch.length+'):</b><br>'+df.ch.map(esc).join('<br>')+'</div>':'<p class="note">Nenhum SKU mudou desde a última atualização.</p>')+(df.nw.length?'<div class="alert i"><b>Novas variações ('+df.nw.length+'):</b><br>'+df.nw.slice(0,10).map(esc).join('<br>')+'</div>':'')+(df.gone.length?'<div class="alert w"><b>Não aparecem mais como ativas ('+df.gone.length+'):</b><br>'+df.gone.slice(0,10).map(esc).join('<br>')+'</div>':'')+(moved?'<div class="alert i"><b>'+moved+' peça(s) que estavam como “não encontradas” foram reconhecidas</b> com os SKUs novos.</div>':'')}
+ }catch(e){if(e&&e.code==='sessao'){b.disabled=false;b.textContent='Atualizar SKUs do Bling';catBusy=false;return}msg='<p>Sem conexão agora. Os SKUs atuais continuam valendo.</p>'}
+ b.disabled=false;b.textContent='Atualizar SKUs do Bling';catBusy=false;
+ ask('Atualizar SKUs do Bling',msg,()=>{});$('dNo').textContent='Fechar';
+ if(conectar&&PAPEL==='gestor'){$('dYes').textContent='Conectar o Bling';$('dYes').onclick=conectarBling}else $('dYes').style.display='none'}
+async function conectarBling(){const w=window.open('about:blank','_blank');
+ try{const r=await fnCall({acao:'conectar'});if(r.url){if(w)w.location=r.url;else location.href=r.url;$('dlg').classList.remove('on');setTimeout(()=>aviso('Depois de autorizar no Bling, volte aqui e clique em “Atualizar SKUs do Bling”.'),300)}
+  else{if(w)w.close();aviso(r.erro==='sem_chave'?'Falta colar a chave do aplicativo do Bling no Supabase.':r.erro==='so_gestor'?'Só o gestor conecta o Bling.':'Não deu para iniciar a conexão ('+(r.erro||'erro')+').')}}
+ catch(e){if(w)w.close();if(e.code!=='sessao')aviso('Sem conexão agora. Tente de novo.')}}
 $('btnCat').onclick=refreshCatalog;catLabel();
 
 
