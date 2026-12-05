@@ -149,7 +149,7 @@ textarea{width:100%;min-height:140px;border-radius:10px;border:1px solid var(--l
    </div>
   </div>
   <form class="field" id="f" autocomplete="off">
-   <input id="code" inputmode="none" placeholder="Bipe ou digite o SKU e Enter" aria-label="Código da peça" autofocus>
+   <input id="code" inputmode="none" placeholder="Bipe (conta sozinho) ou digite o SKU e Enter" aria-label="Código da peça" autofocus>
    <button type="submit" id="btnLanc" style="background:#fff;color:#10201c;border:0;min-width:110px">Lançar</button>
   </form>
   <div class="last" id="last"><div class="q">0</div><div><div class="n">Pronto para bipar</div><div class="m">O campo acima fica sempre ativo: é só apontar e bipar. Espaço troca entre sem avaria e com avaria.</div></div></div>
@@ -279,7 +279,7 @@ function renderLote(){
  $('code').disabled=lk;$('btnLanc').disabled=lk;$('mOk').disabled=lk;$('mAv').disabled=lk;$('btnSend').disabled=lk;$('undo').disabled=lk;$('expB').disabled=lk;
  $('btnEditRec').style.display=M.status==='aberta'&&M.rec?'':'none';
  if(M.status==='aberta'&&!M.rec){$('scan').classList.remove('av');$('last').className='last';$('last').innerHTML='<div class="q">1º</div><div><div class="n">Antes de bipar, prepare o recebimento</div><div class="m" style="margin-top:8px"><button id="prep" style="background:#fff;color:#10201c;border:0">Informar recebimento e peças</button></div></div>';$('prep').onclick=()=>openSetup('cur')}
- $('code').placeholder=!M.rec&&M.status==='aberta'?'Prepare o recebimento para liberar a bipagem':lk?(M.status==='solicitada'?'Lote travado: aguardando envio ao Bling':'Lote já enviado ao Bling'):'Bipe ou digite o SKU e Enter';
+ $('code').placeholder=!M.rec&&M.status==='aberta'?'Prepare o recebimento para liberar a bipagem':lk?(M.status==='solicitada'?'Lote travado: aguardando envio ao Bling':'Lote já enviado ao Bling'):'Bipe (conta sozinho) ou digite o SKU e Enter';
  const anySent=Object.values(S.sent||{}).some(o=>Object.values(o).some(x=>x&&x.st!=='erro'));
  $('lockMsg').innerHTML=(M.status==='solicitada'?'<div class="alert w"><b>Contagem finalizada em '+esc(fmt(M.solicitadoEm))+'.</b> '+(anySent?'Parte já foi enviada ao Bling; peça o restante no painel abaixo.':'Nada foi enviado ao Bling ainda. Peça o envio por produto ou tudo no painel abaixo.')+(anySent?'':' Precisa corrigir algo? <button id="reopen" style="min-height:36px;margin-left:6px">Reabrir lote</button>')+'</div>':M.status==='enviada'?'<div class="alert i"><b>Lote enviado ao Bling em '+esc(fmt(M.enviadoEm))+'.</b> '+esc(M.obsEnvio||'')+'</div>':'')+sendPanel();
  if(M.status==='aberta'&&M.rec){const fo=foraList();if(fo.length)$('lockMsg').innerHTML='<div class="alert w"><b>'+fo.reduce((a,r)=>a+r.t,0)+' peça(s) bipada(s) fora da pré-seleção:</b> '+esc(fo.map(r=>label(r.p)+' ('+r.t+')').join(', '))+'. Confira se vieram mesmo neste recebimento, ou ajuste a seleção em “Editar recebimento”.</div>'}
@@ -433,7 +433,13 @@ $('btnNovo').onclick=()=>{const empty=!S.t&&!Object.keys(S.c).length&&!M.rec;ope
 $('btnEditRec').onclick=()=>openSetup('cur');
 
 /* events */
-$('f').addEventListener('submit',e=>{e.preventDefault();const v=$('code').value;$('code').value='';scan(v);$('code').focus()});
+$('f').addEventListener('submit',e=>{e.preventDefault();clearTimeout(kT);kTimes=[];const v=$('code').value;$('code').value='';scan(v);$('code').focus()});
+/* leitor: conta sozinho, sem precisar de Enter (digitação rápida do leitor + pausa curta) */
+let kT=null,kTimes=[];
+$('code').addEventListener('input',()=>{kTimes.push(performance.now());if(kTimes.length>60)kTimes.shift();clearTimeout(kT);
+ const v=$('code').value.trim();if(!v){kTimes=[];return}
+ kT=setTimeout(()=>{const t=kTimes.slice(-v.length);const fast=v.length>=3&&t.length>=3&&(t[t.length-1]-t[0])/(t.length-1)<50;
+  if(fast&&$('code').value.trim()===v){$('code').value='';kTimes=[];scan(v);$('code').focus()}},150)});
 $('mOk').onclick=()=>setMode('ok');$('mAv').onclick=()=>setMode('av');
 const overlayOn=()=>$('auth').classList.contains('on')||$('dlg').classList.contains('on')||$('lotes').classList.contains('on')||$('rel').classList.contains('on')||$('setup').classList.contains('on');
 document.addEventListener('keydown',e=>{
