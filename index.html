@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conferência de recebimento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical warehouse tool, calm, fast to read from a metre away.
+   IDEA: a receiving slip at the dock — each lote is a slip; the scan bar is its header, rows are its lines.
+   PICTURE: the live scan band itself: mode colour + last piece scanned, huge.
+   COLOUR and TYPE: deep green #00463c (OK), coral #ff6f59 (avaria), lime-white; Inter Tight + Inter.
+   LAYOUT: lote strip, scan band full width, ruled figure row, lines table, unknown codes, actions. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1513);--ink:light-dark(#10201c,#e8efe9);--mut:light-dark(#5b6b66,#9aaba5);--line:light-dark(#dfe6e3,#24302c);--card:light-dark(#f4f7f5,#151e1b);--ok:#00463c;--okL:#e6f5c8;--av:#ff6f59;--avD:#7a1f12;--warn:light-dark(#8a5a00,#ffc566)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Inter Tight",Inter,sans-serif}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 16px;cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #7bd88f;outline-offset:2px}
+.strip{background:#002b25;color:#e6f5c8;padding:10px max(5vw,16px)}
+.strip .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.strip b{font-family:"Inter Tight";font-size:18px;color:#fff}
+.strip button{background:transparent;color:#e6f5c8;border-color:#e6f5c855;min-height:40px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 10px;border-radius:99px;white-space:nowrap}
+.t-aberta{background:#e6f5c8;color:#00463c}.t-solicitada{background:#ffc566;color:#3a2600}.t-enviada{background:#9fd3ff;color:#06263f}
+#scan{background:var(--ok);color:#fff;transition:background .25s}
+#scan.av{background:var(--av);color:#2a0905}
+#scan.lock{background:#3b4643}
+@media(prefers-reduced-motion:reduce){#scan{transition:none}}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.05;margin:0}
+.sub{opacity:.85;font-size:14px}
+.modes{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.modes button{background:transparent;color:inherit;border:2px solid currentColor;min-width:130px}
+.modes button[aria-pressed=true]{background:#fff;color:var(--ok);border-color:#fff}
+#scan.av .modes button[aria-pressed=true]{color:var(--avD)}
+.key{font-size:13px;opacity:.9}
+.key kbd{font:600 12px Inter;border:1px solid currentColor;border-radius:5px;padding:1px 8px;margin-right:4px}
+.field{display:flex;gap:10px;margin-top:20px}
+#code{flex:1;height:64px;border-radius:12px;border:0;padding:0 20px;font-size:26px;font-family:"Inter Tight";background:#fff;color:#10201c;letter-spacing:.02em}
+#code:disabled{background:#dfe6e3;font-size:18px}
+.last{margin-top:20px;min-height:110px;display:grid;grid-template-columns:auto 1fr;gap:6px 20px;align-items:center}
+.last .q{font-size:clamp(52px,8vw,88px);line-height:1;font-weight:700}
+.last .n{font-size:clamp(20px,2.6vw,30px);font-weight:700;line-height:1.15}
+.last .m{font-size:15px;opacity:.9}
+.flash{animation:fl .35s}
+@keyframes fl{from{transform:scale(1.04)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){.flash{animation:none}}
+.err .n{color:#fff;background:#000;display:inline-block;padding:2px 10px;border-radius:6px}
+.figs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.figs div{padding:16px max(1vw,8px);border-right:1px solid var(--line)}
+.figs div:last-child{border-right:0}
+.figs b{display:block;font:700 clamp(26px,3.4vw,40px)/1.1 "Inter Tight"}
+.figs span{font-size:13px;color:var(--mut)}
+.figs .avc b{color:var(--av)}.figs .unc b{color:var(--warn)}
+@media(max-width:700px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.figs div{border-bottom:1px solid var(--line)}}
+h2{font-size:22px;margin:0 0 12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+#filter,.inp{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 12px;width:min(320px,100%)}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;text-align:left;color:var(--mut);font-weight:500;border-bottom:2px solid var(--ink);padding:8px}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:middle}
+td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sku{font-size:13px;color:var(--mut);white-space:nowrap}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--card);border:1px solid var(--line);white-space:nowrap}
+.d-pos{color:var(--warn);font-weight:600}.d-neg{color:var(--av);font-weight:600}.d-ok{color:#2f9a5a;font-weight:600}
+.adj{display:inline-flex;gap:4px}.adj button{min-height:36px;min-width:36px;padding:0 8px}
+.locked .adj,.locked .unk select,.locked .unk button{display:none}
+.avn{color:var(--av);font-weight:700}
+.empty{padding:28px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px}
+.unk{background:light-dark(#fff7e6,#221a0c);border:1px solid light-dark(#f1d7a0,#4a3a17);border-radius:12px;padding:16px;margin-top:20px}
+.unk .r{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-top:1px solid light-dark(#f1d7a0,#4a3a17)}
+.unk .r:first-of-type{border-top:0}
+.unk select{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);max-width:100%;flex:1 1 260px}
+details{margin-top:20px;border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+summary{cursor:pointer;font-weight:600}
+textarea{width:100%;min-height:140px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:10px;margin:10px 0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+.primary{background:var(--ok);color:#fff;border-color:var(--ok)}
+.send{background:#06263f;color:#fff;border-color:#06263f}
+.danger{color:var(--av)}
+.ov{position:fixed;inset:0;background:#0008;display:none;place-items:center;padding:16px;z-index:9}
+.ov.on{display:grid}
+#dlg{z-index:20}#auth{z-index:30;background:#002b25}#auth .box{width:min(440px,100%)}#auth label{display:block;margin-top:12px;font-size:14px}#auth input{width:100%;margin-top:4px}#who{color:#e6f5c8;font-size:13px;margin-right:4px}
+.ov .box{background:var(--bg);border-radius:14px;padding:24px;width:min(560px,100%);max-height:90vh;overflow:auto}
+.lot{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.lot .meta{font-size:13px;color:var(--mut)}
+.lot.cur{background:var(--card);margin:0 -12px;padding:12px}
+.sumt{width:100%;margin:12px 0}.sumt td{padding:6px 4px}
+.note{font-size:13px;color:var(--mut)}
+.alert{border-radius:10px;padding:10px 14px;margin:10px 0;font-size:14px}
+.alert.w{background:light-dark(#fff1e0,#2a1c0b);border:1px solid #f1b26a}
+.alert.i{background:light-dark(#e8f3ff,#0c1a26);border:1px solid #9fd3ff}
+.ov.full .box{width:min(1100px,100%);max-height:94vh}
+.rk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line);margin:12px 0 20px}
+.rk div{padding:12px 8px;border-right:1px solid var(--line)}.rk div:last-child{border-right:0}
+.rk b{display:block;font:700 clamp(22px,3vw,34px)/1.1 "Inter Tight"}.rk span{font-size:13px;color:var(--mut)}
+.rk .avc b{color:var(--av)}.rk .unc b{color:var(--warn)}
+@media(max-width:700px){.rk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rel h3{font:700 18px "Inter Tight";margin:24px 0 8px}
+.fam{display:grid;grid-template-columns:minmax(0,14em) 1fr auto;gap:6px 12px;align-items:center;font-size:14px}
+.fam .tr{height:14px;background:var(--card);border-radius:4px;overflow:hidden;display:flex}
+.fam .tr i{display:block;height:100%}.fam .o{background:#00463c}.fam .a{background:var(--av)}
+.legend{font-size:13px;color:var(--mut);margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+.rsel{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rsel select{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px;max-width:100%}
+.find{margin:0;padding-left:20px}.find li{margin:4px 0}
+.sg{border-top:1px solid var(--line);padding:10px 0}
+.sh{display:flex;gap:10px;align-items:center;cursor:pointer;min-height:40px}
+.sh input,.vrow input[type=checkbox]{width:20px;height:20px;accent-color:#00463c;flex:none}
+.sv{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin:6px 0 0 30px}
+.vrow{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:4px 8px;min-height:44px}
+.vrow.on{border-color:#00463c;background:light-dark(#eef7e6,#13261f)}
+.vrow label{display:flex;gap:8px;align-items:center;flex:1;cursor:pointer}
+.vrow .sku{font-size:12px}
+.qty{width:64px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 6px;text-align:right}
+.qty:disabled{opacity:.35}
+.fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:12px 0}
+.fg label{font-size:13px;color:var(--mut);display:block}
+.fg input{width:100%}
+@media(max-width:600px){.fg{grid-template-columns:1fr}.sv{margin-left:0}}
+.sufoot{position:sticky;bottom:-24px;background:var(--bg);border-top:1px solid var(--line);padding:12px 0;margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.pf{background:#ffc566;color:#3a2600;border-color:#ffc566}
+.fora .n{background:#ffc566;color:#3a2600;display:inline-block;padding:2px 10px;border-radius:6px}
+.req{color:var(--av)}
+#st{font-size:13px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.field{flex-direction:column}#code{height:56px}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<div class="strip"><div class="wrap">
+ <div>Lote: <b id="lNome">Novo lote</b> <span id="lTag" class="tag t-aberta">Aberto</span> <span id="lMeta" class="note" style="color:#e6f5c8bb"></span></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><span id="who"></span><button id="btnSair">Sair</button><button id="btnCat">Recarregar catálogo</button><button id="btnRel">Relatório</button><button id="btnLotes">Lotes salvos</button><button id="btnEditRec">Editar recebimento</button><button id="btnNovo">+ Novo recebimento</button></div>
+</div></div>
+
+<section id="scan" class="band">
+ <div class="wrap">
+  <div class="top">
+   <div><h1>Conferência de recebimento</h1><div class="sub">Bipe cada peça com a Zebra. Salvo no banco: todo mundo com o link vê os mesmos lotes.</div></div>
+   <div class="modes" role="group" aria-label="Destino da peça">
+    <button id="mOk" aria-pressed="true">Sem avaria</button>
+    <button id="mAv" aria-pressed="false">Com avaria</button>
+    <span class="key"><kbd>Espaço</kbd>alterna</span>
+   </div>
+  </div>
+  <form class="field" id="f" autocomplete="off">
+   <input id="code" inputmode="none" placeholder="Bipe ou digite o SKU e Enter" aria-label="Código da peça" autofocus>
+   <button type="submit" id="btnLanc" style="background:#fff;color:#10201c;border:0;min-width:110px">Lançar</button>
+  </form>
+  <div class="last" id="last"><div class="q">0</div><div><div class="n">Pronto para bipar</div><div class="m">O campo acima fica sempre ativo: é só apontar e bipar. Espaço troca entre sem avaria e com avaria.</div></div></div>
+ </div>
+</section>
+
+<div class="wrap"><div class="figs" id="figs"></div></div>
+
+<section class="band" id="main"><div class="wrap">
+ <div id="lockMsg"></div>
+ <div class="bar">
+  <h2>Peças contadas</h2>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span id="st" class="note">Conectando ao banco…</span><input id="filter" placeholder="Filtrar por nome ou SKU" aria-label="Filtrar"></div>
+ </div>
+ <div id="tbl"></div>
+ <div id="unk"></div>
+
+ <details id="expD">
+  <summary>Lista esperada da nota / romaneio (opcional)</summary>
+  <p class="note">Cole uma linha por SKU no formato <b>SKU;quantidade</b> (ou separado por tab, direto do Excel). A tabela passa a mostrar a diferença entre o esperado e o contado.</p>
+  <textarea id="expT" placeholder="011096;30&#10;011097;20"></textarea>
+  <button id="expB">Aplicar lista esperada</button> <span id="expM" class="note"></span>
+ </details>
+
+ <div class="acts">
+  <button class="send" id="btnSend">Finalizar contagem</button><button id="btnExp">Relatório (PDF / Word)</button>
+  <button id="undo">Desfazer último bipe</button>
+  <button class="primary" id="copy">Copiar resumo</button>
+ </div>
+ <p class="note">Nada vai para o Bling automaticamente. O gestor finaliza a contagem e registra o pedido de envio no painel que aparece aqui; o lançamento no Bling é feito pelo Claude, no chat, só depois de vocês confirmarem o resumo. Sem avaria entra no depósito Geral; com avaria, no depósito Avarias.</p>
+</div></section>
+
+<div id="auth" class="ov on" role="dialog" aria-modal="true" aria-label="Entrar"><div class="box">
+ <h2 style="margin-top:0">Conferência de recebimento · WeMova</h2>
+ <div id="aLogin" hidden><p>Digite o PIN para entrar.</p><form id="aF" autocomplete="off"><input id="aPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="PIN"><div class="acts" style="margin-top:12px"><button class="primary" type="submit">Entrar</button></div></form><p class="note">PIN da equipe: bipar e salvar. PIN do gestor: também finaliza, reabre, exclui lotes e pede o envio ao Bling.</p></div>
+ <div id="aSetup" hidden><p><b>Primeiro acesso.</b> Defina os dois PINs. Eles ficam guardados de forma cifrada; nem o Claude vê.</p><form id="aSF" autocomplete="off">
+  <label>Código de primeiro acesso (passado pelo Claude)<input id="aCode" autocomplete="off" placeholder="XXXX-XXXX"></label>
+  <label>PIN da equipe (bipar e salvar)<input id="aPe" type="password" inputmode="numeric" autocomplete="new-password"></label>
+  <label>PIN do gestor (finalizar, reabrir, excluir, pedir envio)<input id="aPg" type="password" inputmode="numeric" autocomplete="new-password"></label>
+  <label>Repita o PIN do gestor<input id="aPg2" type="password" inputmode="numeric" autocomplete="new-password"></label>
+  <div class="acts" style="margin-top:14px"><button class="primary" type="submit">Salvar PINs e entrar</button></div></form></div>
+ <p id="aMsg" class="note" role="status"></p>
+</div></div>
+<div id="dlg" class="ov" role="dialog" aria-modal="true"><div class="box"><h2 id="dT"></h2><div id="dP"></div><div class="acts" style="margin-top:12px"><button id="dNo">Cancelar</button><button class="primary" id="dYes">Confirmar</button></div></div></div>
+<div id="rel" class="ov full" role="dialog" aria-modal="true" aria-label="Relatório"><div class="box rel">
+ <div class="bar"><h2 style="margin:0">Relatório de conferência</h2><div class="rsel"><select id="rSel" aria-label="Escolher lote"></select><button class="primary" id="rPdf">Baixar PDF</button><button class="primary" id="rDoc">Baixar Word</button><button id="rCopy">Copiar relatório</button><button id="rClose">Fechar</button></div></div>
+ <div id="rBody"></div>
+</div></div>
+<div id="setup" class="ov full" role="dialog" aria-modal="true" aria-label="Preparar recebimento"><div class="box">
+ <div id="suA">
+  <h2 style="margin:0">Preparar recebimento</h2>
+  <p class="note" style="margin:4px 0 0">Antes de bipar: diga qual recebimento é e marque as peças que vêm nele. Os SKUs são os cadastrados no Bling.</p>
+  <div class="fg">
+   <div><label for="suId">Identificação do recebimento <span class="req">*</span></label><input id="suId" class="inp" placeholder="Ex.: Coleção verão – fornecedor X"></div>
+   <div><label for="suForn">Fornecedor</label><input id="suForn" class="inp"></div>
+   <div><label for="suNf">Nº da nota fiscal / pedido</label><input id="suNf" class="inp"></div>
+   <div><label for="suObs">Observações</label><input id="suObs" class="inp"></div>
+  </div>
+  <div class="bar" style="margin:16px 0 4px"><h3 style="margin:0;font:700 18px 'Inter Tight'">Peças deste recebimento <span class="req">*</span></h3>
+   <div class="rsel"><input id="suQ" class="inp" placeholder="Filtrar: legging, preto, GG, 0113…" aria-label="Filtrar peças"><button id="suAll">Marcar visíveis</button><button id="suNone">Limpar</button></div></div>
+  <p class="note" style="margin:0">Quantidade é opcional: se preencher, a conferência compara o bipado com o esperado.</p>
+  <div id="suList"></div>
+  <div class="sufoot"><span id="suSum" class="note"></span><div style="display:flex;gap:8px"><button id="suCancel">Cancelar</button><button class="primary" id="suNext">Revisar</button></div></div>
+ </div>
+ <div id="suB" hidden>
+  <h2 style="margin:0">Confirme antes de iniciar</h2>
+  <div id="suRev"></div>
+  <div class="sufoot"><span class="note">Tudo certo? A partir daqui é só bipar.</span><div style="display:flex;gap:8px"><button id="suBack">Voltar e ajustar</button><button class="primary" id="suGo">Confirmar e iniciar bipagem</button></div></div>
+ </div>
+</div></div>
+<div id="lotes" class="ov" role="dialog" aria-modal="true" aria-label="Lotes salvos"><div class="box"><div class="bar"><h2 style="margin:0">Lotes salvos</h2><button id="lClose">Fechar</button></div><div id="lList"></div></div></div>
+
+<script>
+{
+const P=[
+["Bermuda Masc. Essential",[[16719544274,"0000000000383","Preto","P",0],[16719544290,"0000000000390","Preto","M",0],[16719544306,"0000000000406","Preto","G",0],[16719544325,"0000000000413","Preto","GG",0],[16719544338,"0000000000420","Marrom","P",0],[16719544342,"0000000000437","Marrom","M",0],[16719544349,"0000000000444","Marrom","G",0],[16719544355,"0000000000451","Marrom","GG",0]]],
+["Legging Fem. Essential",[[16716965702,"011095","Preto","P",72],[16716965712,"011096","Preto","M",70],[16716965721,"011097","Preto","G",43],[16716965728,"011098","Preto","GG",18],[16716965737,"0000000000062","Marrom","P",0],[16716965746,"0000000000079","Marrom","M",0],[16716965750,"0000000000086","Marrom","G",0],[16716965759,"0000000000093","Marrom","GG",0]]],
+["Calça Masc. Essential",[[16719543599,"0000000000291","Preto","P",0],[16719543614,"0000000000307","Preto","M",0],[16719543625,"0000000000314","Preto","G",0],[16719543639,"0000000000321","Preto","GG",0],[16719543650,"0000000000338","Marrom","P",0],[16719543659,"0000000000345","Marrom","M",0],[16719543672,"0000000000352","Marrom","G",0],[16719543684,"0000000000369","Marrom","GG",0]]],
+["Baby Tee Fem. Essential",[[16719545768,"011313","Preto","P",72],[16719545771,"011314","Preto","M",72],[16719545773,"011315","Preto","G",43],[16719545774,"011316","Preto","GG",18],[16719545779,"0000000000697","Marrom","P",0],[16719545789,"0000000000703","Marrom","M",0],[16719545790,"0000000000710","Marrom","G",0],[16719545792,"0000000000727","Marrom","GG",0]]],
+["Camiseta Masc. Essential",[[16719545292,"011295","Preto","P",9],[16719545312,"011296","Preto","M",32],[16719545335,"011297","Preto","G",34],[16719545354,"011298","Preto","GG",17]]],
+["Camiseta Masc. Essential Marrom",[[16744661071,"","Marrom","P",0],[16744661073,"","Marrom","M",0],[16744661075,"","Marrom","G",0],[16744661078,"","Marrom","GG",0]]],
+["Macaquinho Fem. Essential",[[16719544686,"011366","Preto","P",68],[16719544695,"011367","Preto","M",65],[16719544706,"011368","Preto","G",45],[16719544713,"011369","Preto","GG",19],[16719544719,"0000000000512","Marrom","P",-3],[16719544725,"0000000000529","Marrom","M",0],[16719544731,"0000000000536","Marrom","G",0],[16719544738,"0000000000543","Marrom","GG",0]]],
+["Shorts Fem. Essential",[[16719536792,"011330","Preto","P",68],[16719536798,"011331","Preto","M",69],[16719536807,"011332","Preto","G",43],[16719536815,"011333","Preto","GG",15],[16719536825,"0000000000154","Marrom","P",0],[16719536856,"011340","Marrom","M",0],[16719536874,"0000000000178","Marrom","G",0],[16719536894,"0000000000185","Marrom","GG",0]]],
+["Top Fem. Essential",[[16719542756,"011348","Preto","P",66],[16719542760,"011349","Preto","M",71],[16719542767,"011350","Preto","G",43],[16719542773,"011351","Preto","GG",19],[16719542781,"0000000000246","Marrom","P",0],[16719542792,"0000000000253","Marrom","M",0],[16719542799,"0000000000260","Marrom","G",0],[16719542806,"0000000000277","Marrom","GG",0]]]];
+const CAT=[];P.forEach(([nm,vs])=>vs.forEach(([id,sku,cor,tam,est])=>CAT.push({id,sku,nm,cor,tam,est})));
+const BYID=new Map(CAT.map(p=>[p.id,p]));
+const norm=s=>String(s).trim().toUpperCase();
+const strip=s=>s.replace(/^0+/,'');
+const BYSKU=new Map();CAT.forEach(p=>{if(p.sku){BYSKU.set(norm(p.sku),p);BYSKU.set(strip(norm(p.sku)),p)}});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const LS='conf-receb-v2';
+const STATUS={aberta:'Aberto',solicitada:'Aguardando envio ao Bling',enviada:'Enviado ao Bling'};
+const fmt=t=>t?new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+const blank=()=>({c:{},exp:{},log:[],t:0});
+function newMeta(){const d=new Date();return{id:'L'+d.getTime(),nome:'Recebimento '+d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),criado:d.getTime(),status:'aberta'}}
+let M=newMeta(),S=blank(),MAP={},LOTES=[],mode='ok',db=null;
+const locked=()=>M.status!=='aberta'||!M.rec;
+const SELs=()=>new Set((M.rec&&M.rec.sel)||[]);
+
+const label=p=>p.nm+' · '+p.cor+' · '+p.tam;
+function resolve(raw){const r=norm(raw);if(MAP[r])return 'p:'+MAP[r];const p=BYSKU.get(r)||BYSKU.get(strip(r));return p?'p:'+p.id:'u:'+r}
+function cnt(k){return S.c[k]||(S.c[k]={ok:0,av:0})}
+
+let AC;function beep(kind){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const seq=kind==='ok'?[[1200,.08]]:kind==='av'?[[700,.09],[0,.05],[700,.09]]:kind==='mode'?[[900,.05],[0,.03],[1400,.05]]:kind==='fora'?[[520,.08],[0,.04],[520,.08],[0,.04],[520,.12]]:[[220,.35]];let t=AC.currentTime;for(const[f,d]of seq){if(f){const o=AC.createOscillator(),g=AC.createGain();o.type=kind==='err'?'square':'sine';o.frequency.value=f;g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}t+=d}}catch(e){}}
+
+function setMode(m){mode=m;$('scan').classList.toggle('av',m==='av'&&!locked());$('mOk').setAttribute('aria-pressed',m==='ok');$('mAv').setAttribute('aria-pressed',m==='av');if(!locked())$('code').focus()}
+function toggleMode(){if(locked())return;setMode(mode==='ok'?'av':'ok');beep('mode')}
+
+function scan(raw){
+ if(locked())return;const r=norm(raw);if(!r)return;
+ if(r==='MODO-AVARIA'||r==='MODO-OK'){setMode(r==='MODO-OK'?'ok':'av');return}
+ const k=resolve(r);ev(k,mode,1,r);const c=cnt(k);
+ const L=$('last');L.className='last flash';void L.offsetWidth;
+ if(k.startsWith('u:')){beep('err');L.classList.add('err');
+  L.innerHTML='<div class="q">?</div><div><div class="n">Código não encontrado no Bling</div><div class="m">'+esc(r)+' · separado em “códigos não encontrados” abaixo para vincular</div></div>'}
+ else{const p=BYID.get(+k.slice(2));const sel=SELs();const fora=sel.size&&!sel.has(p.id);beep(fora?'fora':mode);if(fora)L.classList.add('fora');
+  L.innerHTML='<div class="q">'+(c.ok+c.av)+'</div><div><div class="n">'+(fora?'FORA DA PRÉ-SELEÇÃO · ':'')+esc(label(p))+'</div><div class="m">SKU '+esc(p.sku||'sem SKU')+' · '+(mode==='av'?'COM AVARIA':'sem avaria')+' · '+c.ok+' ok / '+c.av+' avaria'+(S.exp[p.id]!=null?' · esperado '+S.exp[p.id]:'')+'</div></div>'}
+ render()}
+
+function totals(){let ok=0,av=0,un=0,sk=0;for(const[k,c]of Object.entries(S.c)){if(c.ok+c.av===0)continue;if(k.startsWith('u:'))un+=c.ok+c.av;else{ok+=c.ok;av+=c.av;sk++}}return{ok,av,un,sk}}
+
+function renderLote(){
+ $('lNome').textContent=M.nome;const tg=$('lTag');tg.textContent=STATUS[M.status];tg.className='tag t-'+M.status;
+ const rc=M.rec||{};$('lMeta').textContent=[rc.nf?'NF/pedido '+rc.nf:'',rc.forn||'',rc.iniciadoEm?'iniciado '+fmt(rc.iniciadoEm):'criado '+fmt(M.criado)].filter(Boolean).join(' · ')+(M.solicitadoEm?' · solicitado '+fmt(M.solicitadoEm):'')+(M.enviadoEm?' · enviado '+fmt(M.enviadoEm):'');
+ const lk=locked();$('scan').classList.toggle('lock',lk);$('main').classList.toggle('locked',lk);
+ $('code').disabled=lk;$('btnLanc').disabled=lk;$('mOk').disabled=lk;$('mAv').disabled=lk;$('btnSend').disabled=lk;$('undo').disabled=lk;$('expB').disabled=lk;
+ $('btnEditRec').style.display=M.status==='aberta'&&M.rec?'':'none';
+ if(M.status==='aberta'&&!M.rec){$('scan').classList.remove('av');$('last').className='last';$('last').innerHTML='<div class="q">1º</div><div><div class="n">Antes de bipar, prepare o recebimento</div><div class="m" style="margin-top:8px"><button id="prep" style="background:#fff;color:#10201c;border:0">Informar recebimento e peças</button></div></div>';$('prep').onclick=()=>openSetup('cur')}
+ $('code').placeholder=!M.rec&&M.status==='aberta'?'Prepare o recebimento para liberar a bipagem':lk?(M.status==='solicitada'?'Lote travado: aguardando envio ao Bling':'Lote já enviado ao Bling'):'Bipe ou digite o SKU e Enter';
+ const anySent=Object.values(S.sent||{}).some(o=>Object.values(o).some(x=>x&&x.st!=='erro'));
+ $('lockMsg').innerHTML=(M.status==='solicitada'?'<div class="alert w"><b>Contagem finalizada em '+esc(fmt(M.solicitadoEm))+'.</b> '+(anySent?'Parte já foi enviada ao Bling; peça o restante no painel abaixo.':'Nada foi enviado ao Bling ainda. Peça o envio por produto ou tudo no painel abaixo.')+(anySent?'':' Precisa corrigir algo? <button id="reopen" style="min-height:36px;margin-left:6px">Reabrir lote</button>')+'</div>':M.status==='enviada'?'<div class="alert i"><b>Lote enviado ao Bling em '+esc(fmt(M.enviadoEm))+'.</b> '+esc(M.obsEnvio||'')+'</div>':'')+sendPanel();
+ if(M.status==='aberta'&&M.rec){const fo=foraList();if(fo.length)$('lockMsg').innerHTML='<div class="alert w"><b>'+fo.reduce((a,r)=>a+r.t,0)+' peça(s) bipada(s) fora da pré-seleção:</b> '+esc(fo.map(r=>label(r.p)+' ('+r.t+')').join(', '))+'. Confira se vieram mesmo neste recebimento, ou ajuste a seleção em “Editar recebimento”.</div>'}
+ const rb=$('reopen');if(rb)rb.onclick=()=>PAPEL!=='gestor'?needGestor('Só o gestor reabre um lote.',()=>$('reopen')&&$('reopen').click()):ask('Reabrir o lote?','<p>O pedido de envio é cancelado e o lote volta a aceitar bipes.</p>',()=>{M.status='aberta';delete M.solicitadoEm;save();render()});
+}
+
+function render(){
+ renderLote();
+ const T=totals();
+ $('figs').innerHTML=[[T.ok+T.av+T.un,'peças bipadas'],[T.ok,'sem avaria'],[T.av,'com avaria','avc'],(SELs().size?[(SELs().size-faltaBipar().length)+'/'+SELs().size,'SKUs selecionados já bipados']:[T.sk,'SKUs diferentes']),[T.un,'não encontradas','unc']].map(([v,l,c])=>'<div class="'+(c||'')+'"><b>'+v+'</b><span>'+l+'</span></div>').join('');
+ const q=norm($('filter').value);
+ const ids=new Set();for(const[k,c]of Object.entries(S.c))if(k.startsWith('p:')&&c.ok+c.av>0)ids.add(+k.slice(2));
+ for(const id of Object.keys(S.exp))ids.add(+id);
+ const SEL=SELs();SEL.forEach(id=>ids.add(id));
+ const hasExp=Object.keys(S.exp).length>0;
+ let rows=CAT.filter(p=>ids.has(p.id)).filter(p=>!q||norm(label(p)+' '+p.sku).includes(q));
+ if(!rows.length){$('tbl').innerHTML='<div class="empty">'+(ids.size?'Nada com esse filtro.':'Nenhuma peça bipada neste lote ainda. Bipe a primeira etiqueta para começar.')+'</div>'}
+ else $('tbl').innerHTML='<div class="'+(hasExp?'scroll':'')+'"><table class="stack"><thead><tr><th>Produto</th><th>SKU</th><th class="num">Sem avaria</th><th class="num">Com avaria</th><th class="num">Total</th>'+(hasExp?'<th class="num">Esperado</th><th class="num">Diferença</th>':'')+'<th class="num">Saldo Bling</th><th>Ajustar</th></tr></thead><tbody>'+rows.map(p=>{const c=S.c['p:'+p.id]||{ok:0,av:0},t=c.ok+c.av,e=S.exp[p.id];let d='';if(hasExp){if(e==null)d='<span class="d-pos">fora da lista</span>';else{const x=t-e;d='<span class="'+(x===0?'d-ok':x>0?'d-pos':'d-neg')+'">'+(x===0?'confere':(x>0?'+':'')+x)+'</span>'}}
+  const tg=SEL.size&&!SEL.has(p.id)&&t>0?' <span class="pill pf">fora da seleção</span>':SEL.has(p.id)&&t===0?' <span class="pill">falta bipar</span>':'';
+  return '<tr><td>'+esc(label(p))+tg+'</td><td class="sku">'+(p.sku?esc(p.sku):'<span class="pill">sem SKU</span>')+'</td><td class="num">'+c.ok+'</td><td class="num '+(c.av?'avn':'')+'">'+c.av+'</td><td class="num"><b>'+t+'</b></td>'+(hasExp?'<td class="num">'+(e??'—')+'</td><td class="num">'+d+'</td>':'')+'<td class="num">'+p.est+'</td><td><span class="adj"><button data-a="ok-" data-k="p:'+p.id+'" aria-label="Tirar uma sem avaria">−ok</button><button data-a="mv" data-k="p:'+p.id+'" aria-label="Passar uma para avaria">→av</button><button data-a="av-" data-k="p:'+p.id+'" aria-label="Tirar uma com avaria">−av</button></span></td></tr>'}).join('')+'</tbody></table></div>';
+ const un=Object.entries(S.c).filter(([k,c])=>k.startsWith('u:')&&c.ok+c.av>0);
+ const opts='<option value="">Vincular a qual produto?</option>'+P.map(([nm,vs])=>'<optgroup label="'+esc(nm)+'">'+vs.map(v=>'<option value="'+v[0]+'">'+esc(v[2]+' '+v[3]+(v[1]?' · '+v[1]:' · sem SKU'))+'</option>').join('')+'</optgroup>').join('');
+ $('unk').innerHTML=un.length?'<div class="unk"><h2>Códigos não encontrados no Bling</h2><p class="note" style="margin-top:-6px">Pode ser o código de barras (EAN) da etiqueta em vez do SKU. Vincule uma vez e os próximos bipes desse código já caem no produto certo, em todos os lotes. Mudou o SKU no Bling agora há pouco? Peça ao Claude para atualizar e depois <button class="catb" style="min-height:36px">Recarregar catálogo</button></p>'+un.map(([k,c])=>'<div class="r"><b>'+esc(k.slice(2))+'</b><span class="pill">'+c.ok+' ok · '+c.av+' avaria</span><select data-u="'+esc(k)+'" aria-label="Vincular código">'+opts+'</select><button data-a="del" data-k="'+esc(k)+'">Descartar</button></div>').join('')+'</div>':'';
+ if($('lotes').classList.contains('on'))renderLotes();if($('rel')&&$('rel').classList.contains('on'))renderRel();
+}
+
+function foraList(){const sel=SELs();if(!sel.size)return[];const out=[];for(const[k,c]of Object.entries(S.c)){if(!k.startsWith('p:')||c.ok+c.av===0)continue;const id=+k.slice(2);if(!sel.has(id))out.push({p:BYID.get(id),t:c.ok+c.av})}return out}
+function faltaBipar(){const out=[];SELs().forEach(id=>{const c=S.c['p:'+id];if(!c||c.ok+c.av===0)out.push(BYID.get(id))});return out.filter(Boolean)}
+function items(){const out=[];for(const[k,c]of Object.entries(S.c)){if(c.ok+c.av===0)continue;const p=k.startsWith('p:')?BYID.get(+k.slice(2)):null;out.push({idProduto:p?p.id:null,sku:p?p.sku:k.slice(2),nome:p?label(p):'NÃO ENCONTRADO',ok:c.ok,avaria:c.av,esperado:p&&S.exp[p.id]!=null?S.exp[p.id]:null,foraDaSelecao:!!(p&&SELs().size&&!SELs().has(p.id))})}return out}
+function body(){return Object.assign({},M,{state:JSON.stringify(S),items:items(),totais:totals(),atualizado:S.t||Date.now()})}
+
+/* ===== banco (Supabase) ===== */
+const SB='https://rorxmkuhfcjeamrqtoai.supabase.co',SBK='sb_publishable_zxTGXU7M1ABn_vO9QuG6fA_UETatGWT';
+let TOKEN=localStorage.getItem('conf-token')||'',PAPEL=localStorage.getItem('conf-papel')||'',ONLINE=false;
+let SRV={c:{}},OPS=[],ACKED=[],MYEV={},SENDREQ={},LOTES_OK=false,lastFull=0,pollT=null,busy=false,again=false;
+try{OPS=(JSON.parse(localStorage.getItem('conf-ops'))||[]).map(o=>(delete o.sending,o))}catch(e){OPS=[]}
+try{MYEV=JSON.parse(localStorage.getItem('conf-myev'))||{}}catch(e){MYEV={}}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6);
+const setSt=t=>{const e=$('st');if(e)e.textContent=t};
+function cache(){}
+async function flush(){}
+async function rpc(fn,args){let r;try{r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SBK,'Content-Type':'application/json'},body:JSON.stringify(args||{})})}catch(e){throw{code:'rede'}}
+ const t=await r.text();let d=null;try{d=t?JSON.parse(t):null}catch(e){}
+ if(!r.ok){const m=(d&&(d.message||d.hint))||('HTTP '+r.status);if(/sessao_invalida/.test(m)){sessaoExpirou();throw{code:'sessao'}}throw{code:'http',message:m}}
+ return d}
+function persistOps(){try{localStorage.setItem('conf-ops',JSON.stringify(OPS));localStorage.setItem('conf-myev',JSON.stringify(MYEV))}catch(e){}}
+function applyOp(c,o){
+ if(o.t==='bip'){for(const e of o.ev){const x=c[e.k]||(c[e.k]={ok:0,av:0});x[e.m]+=e.d}}
+ else if(o.t==='rekey'){const a=c[o.de];if(a){delete c[o.de];if(o.para){const x=c[o.para]||(c[o.para]={ok:0,av:0});x.ok+=a.ok;x.av+=a.av}}}
+ else if(o.t==='undo'){for(const e of o.ev){const x=c[e.k];if(x)x[e.m]-=e.d}}}
+function recompute(){const c={};for(const[k,v]of Object.entries(SRV.c||{}))c[k]={ok:+v.ok||0,av:+v.av||0};for(const o of ACKED.concat(OPS))if(o.lote===M.id)applyOp(c,o);S.c=c}
+function ev(k,m,d,r){const e={id:uid(),k,m,d,r:String(r||'').slice(0,200),t:Date.now()};
+ const last=OPS[OPS.length-1];if(last&&last.t==='bip'&&last.lote===M.id&&!last.sending&&last.ev.length<200)last.ev.push(e);else OPS.push({t:'bip',lote:M.id,ev:[e]});
+ if(d>0&&r!=='ajuste'){(MYEV[M.id]=MYEV[M.id]||[]).push(e);if(MYEV[M.id].length>300)MYEV[M.id].shift()}
+ persistOps();recompute();kick()}
+function op(o){if(o.t==='rekey'){(MYEV[o.lote]||[]).forEach(e=>{if(e.k===o.de)e.k=o.para});if(!o.para&&MYEV[o.lote])MYEV[o.lote]=MYEV[o.lote].filter(e=>e.k)}
+ OPS.push(o);persistOps();recompute();kick()}
+function undoLast(){const st=MYEV[M.id]||[];const e=st.pop();if(!e)return null;
+ for(let i=OPS.length-1;i>=0;i--){const o=OPS[i];if(o.t==='bip'&&o.lote===M.id&&!o.sending){const j=o.ev.findIndex(x=>x.id===e.id);if(j>=0){o.ev.splice(j,1);if(!o.ev.length)OPS.splice(i,1);persistOps();recompute();return{r:e.r,m:e.m}}}}
+ OPS.push({t:'undo',lote:M.id,ev:[e]});persistOps();recompute();kick();return{r:e.r,m:e.m}}
+function metaOf(){return{nome:M.nome,criado:M.criado,status:M.status,solicitadoEm:M.solicitadoEm||null,enviadoEm:M.enviadoEm||null,obsEnvio:M.obsEnvio||null,rec:M.rec||null,exp:S.exp||{}}}
+function save(){S.t=Date.now();const o={t:'meta',lote:M.id,meta:metaOf(),at:S.t};const i=OPS.findIndex(x=>x.t==='meta'&&x.lote===M.id&&!x.sending);if(i>=0)OPS[i]=o;else OPS.push(o);persistOps();setCur();kick()}
+function setCur(){try{localStorage.setItem('conf-cur',M.id)}catch(e){}}
+function kick(){if(!TOKEN)return;if(busy){again=true;return}work()}
+let avisoOn=false;
+function aviso(msg){if($('dlg').classList.contains('on')){setSt(msg);return}ask('Atenção','<p>'+esc(msg)+'</p>',()=>{});$('dYes').style.display='none';$('dNo').textContent='Fechar'}
+function opErro(o,res){const e=res.erro,cur=o.lote===M.id;
+ if(res.lote&&cur){const l=res.lote;adoptMeta(l.meta||{},l.atualizado||0);S.sent=l.envio||{};SENDREQ=l.pedido_envio||{}}
+ if(o.t==='meta'&&e==='desatualizado')return;
+ const msgs={so_gestor:'Essa alteração precisa do PIN do gestor e não foi salva.',lote_enviado:'Este lote já foi enviado ao Bling e não pode mais ser alterado.',ja_enviado:'Parte deste lote já foi lançada no Bling, por isso ele não pode ser reaberto.',lote_travado:'O lote foi finalizado (talvez em outro aparelho). '+(o.t==='bip'?o.ev.length+' bipe(s) feitos depois disso não foram salvos.':'A alteração não foi salva.'),nao_existe:'Este lote não existe mais no banco (foi excluído?). A alteração não foi salva.'};
+ aviso(msgs[e]||('O banco recusou a alteração ('+e+').'))}
+async function work(){if(!TOKEN)return;busy=true;again=false;
+ try{
+  while(OPS.length){const o=OPS[0];o.sending=true;let res;
+   if(o.t==='meta')res=await rpc('app_salvar_lote',{p_token:TOKEN,p_id:o.lote,p_meta:o.meta,p_atualizado:o.at});
+   else if(o.t==='bip')res=await rpc('app_bipar',{p_token:TOKEN,p_lote:o.lote,p_eventos:o.ev});
+   else if(o.t==='undo')res=await rpc('app_desfazer',{p_token:TOKEN,p_lote:o.lote,p_ids:o.ev.map(e=>e.id)});
+   else if(o.t==='rekey')res=await rpc('app_rekey',{p_token:TOKEN,p_lote:o.lote,p_de:o.de,p_para:o.para});
+   else if(o.t==='vinc')res=await rpc('app_vincular',{p_token:TOKEN,p_raw:o.raw,p_produto:o.pid});
+   OPS.shift();if(res&&res.erro)opErro(o,res);else ACKED.push(o);persistOps()}
+  await pull();ONLINE=true;
+  setSt('Salvo no banco · '+new Date().toLocaleTimeString('pt-BR'));
+ }catch(e){if(OPS[0])delete OPS[0].sending;ONLINE=false;
+  if(e&&e.code!=='sessao')setSt(OPS.length?'Sem conexão: '+OPS.reduce((a,o)=>a+(o.ev?o.ev.length:1),0)+' alteração(ões) guardadas neste aparelho; vão para o banco quando a conexão voltar':'Sem conexão com o banco; tentando de novo')}
+ busy=false;if(again)setTimeout(kick,30)}
+async function pull(){
+ if(!LOTES_OK||Date.now()-lastFull>15000){const d=await rpc('app_inicio',{p_token:TOKEN});lastFull=Date.now();LOTES_OK=true;applyInicio(d)}
+ if(M.rec||LOTES.some(l=>l.id===M.id)){const d=await rpc('app_lote',{p_token:TOKEN,p_id:M.id});if(d&&!d.erro)applyLote(d)}
+ ACKED=[];recompute();render()}
+function adoptMeta(m,at){M.nome=m.nome||M.nome;M.criado=m.criado||M.criado;M.status=m.status||'aberta';M.solicitadoEm=m.solicitadoEm||undefined;M.enviadoEm=m.enviadoEm||undefined;M.obsEnvio=m.obsEnvio||undefined;M.rec=m.rec||null;S.exp=m.exp||{};S.t=at}
+function applyLote(d){SRV={c:d.contagem||{}};S.sent=d.envio||{};SENDREQ=d.pedido_envio||{};
+ if(!OPS.some(o=>o.t==='meta'&&o.lote===M.id)&&(d.atualizado||0)>=(S.t||0))adoptMeta(d.meta||{},d.atualizado||0)}
+function toDoc(l){const m=l.meta||{},c=l.contagem||{};let ok=0,av=0,un=0;for(const[k,v]of Object.entries(c)){if(k.startsWith('u:'))un+=v.ok+v.av;else{ok+=v.ok;av+=v.av}}
+ return{id:l.id,nome:m.nome||l.id,criado:m.criado||0,status:m.status||'aberta',solicitadoEm:m.solicitadoEm,enviadoEm:m.enviadoEm,obsEnvio:m.obsEnvio,rec:m.rec||null,atualizado:l.atualizado,state:JSON.stringify({c,exp:m.exp||{},sent:l.envio||{}}),totais:{ok,av,un},envio:l.envio||{},pedido:l.pedido_envio||{},meta:m,contagem:c}}
+function applyInicio(d,force){if(d.papel&&d.papel!==PAPEL){PAPEL=d.papel;localStorage.setItem('conf-papel',PAPEL);whoLabel()}
+ let catCh=false;if(d.catalogo&&d.catalogo.P&&(force||(d.catalogo.em||0)>CATINFO.em)){setCatalog(d.catalogo.P);CATINFO={em:d.catalogo.em||Date.now(),fonte:d.catalogo.fonte||'Bling'};catLabel();catCh=true}
+ MAP=Object.assign({},d.vinculos||{});OPS.forEach(o=>{if(o.t==='vinc')MAP[o.raw]=o.pid});
+ LOTES=(d.lotes||[]).map(toDoc);
+ const me=LOTES.find(l=>l.id===M.id);if(me){SRV={c:me.contagem};S.sent=me.envio;SENDREQ=me.pedido;if(!OPS.some(o=>o.t==='meta'&&o.lote===M.id)&&(me.atualizado||0)>=(S.t||0))adoptMeta(me.meta,me.atualizado||0)}
+ if(catCh){recompute();reResolve()}}
+function openLote(doc){M={id:doc.id,nome:doc.nome,criado:doc.criado,status:doc.status||'aberta',solicitadoEm:doc.solicitadoEm,enviadoEm:doc.enviadoEm,obsEnvio:doc.obsEnvio,rec:doc.rec};
+ S=blank();S.exp=(doc.meta&&doc.meta.exp)||{};S.t=doc.atualizado||0;S.sent=doc.envio||{};SENDREQ=doc.pedido||{};SRV={c:doc.contagem||{}};ACKED=[];recompute();setCur();
+ $('expT').value='';$('expM').textContent='';
+ $('last').className='last';$('last').innerHTML='<div class="q">'+(totals().ok+totals().av+totals().un)+'</div><div><div class="n">'+esc(M.nome)+'</div><div class="m">'+esc(STATUS[M.status])+'</div></div>';setMode('ok');render();kick()}
+function novoLocal(){M=newMeta();S=blank();SRV={c:{}};ACKED=[];SENDREQ={};recompute();setCur()}
+
+/* entrada por PIN */
+function whoLabel(){const w=$('who');if(w)w.textContent=PAPEL==='gestor'?'Gestor':PAPEL==='equipe'?'Equipe':''}
+function setToken(r){TOKEN=r.token;PAPEL=r.papel;localStorage.setItem('conf-token',TOKEN);localStorage.setItem('conf-papel',PAPEL);whoLabel()}
+function sessaoExpirou(){TOKEN='';localStorage.removeItem('conf-token');clearInterval(pollT);showAuth('Sua sessão expirou. Digite o PIN de novo.')}
+async function showAuth(msg){$('auth').classList.add('on');$('aMsg').textContent=msg||'';
+ try{const s=await rpc('app_status');$('aSetup').hidden=!!s.configurado;$('aLogin').hidden=!s.configurado;(s.configurado?$('aPin'):$('aCode')).focus()}
+ catch(e){$('aMsg').textContent='Sem conexão com o banco. Verifique a internet; tentando de novo…';setTimeout(()=>{if($('auth').classList.contains('on'))showAuth()},5000)}}
+function authOk(d){$('auth').classList.remove('on');LOTES_OK=true;lastFull=Date.now();applyInicio(d,true);
+ const cur=localStorage.getItem('conf-cur');const doc=LOTES.find(l=>l.id===cur)||LOTES.filter(l=>l.status==='aberta').sort((a,b)=>b.criado-a.criado)[0];
+ if(doc)openLote(doc);else{novoLocal();render()}
+ whoLabel();ONLINE=true;setSt('Conectado ao banco');kick();clearInterval(pollT);pollT=setInterval(()=>{if(!document.hidden)kick()},3000);if(!locked())$('code').focus()}
+async function boot(){whoLabel();
+ if(TOKEN){try{const d=await rpc('app_inicio',{p_token:TOKEN});authOk(d)}catch(e){if(e.code==='sessao')return;$('auth').classList.add('on');$('aLogin').hidden=true;$('aSetup').hidden=true;$('aMsg').textContent='Sem conexão com o banco. Tentando de novo…';setTimeout(boot,5000)}return}
+ showAuth()}
+const AERR={bloqueado:'Muitas tentativas erradas. Espere 15 minutos e tente de novo.',pin_invalido:'PIN incorreto.',nao_configurado:'O sistema ainda não foi configurado.',codigo_invalido:'Código de primeiro acesso incorreto.',ja_configurado:'Os PINs já foram definidos. Recarregue a página e entre com o seu PIN.',pin_curto:'Os PINs precisam ter pelo menos 4 caracteres.',pins_iguais:'O PIN da equipe e o do gestor precisam ser diferentes.'};
+$('aF').onsubmit=async e=>{e.preventDefault();const pin=$('aPin').value;if(!pin)return;$('aMsg').textContent='Entrando…';
+ try{const r=await rpc('app_login',{p_pin:pin});if(r.erro){$('aMsg').textContent=AERR[r.erro]||r.erro;$('aPin').select();return}
+  $('aPin').value='';setToken(r);const d=await rpc('app_inicio',{p_token:TOKEN});$('aMsg').textContent='';authOk(d)}catch(e){$('aMsg').textContent='Sem conexão com o banco.'}};
+$('aSF').onsubmit=async e=>{e.preventDefault();const c=$('aCode').value.trim(),pe=$('aPe').value,pg=$('aPg').value,pg2=$('aPg2').value;
+ if(pe.length<4||pg.length<4){$('aMsg').textContent=AERR.pin_curto;return}if(pg!==pg2){$('aMsg').textContent='A repetição do PIN do gestor não confere.';return}if(pe===pg){$('aMsg').textContent=AERR.pins_iguais;return}
+ $('aMsg').textContent='Salvando…';
+ try{const r=await rpc('app_setup',{p_codigo:c,p_pin_equipe:pe,p_pin_gestor:pg});if(r.erro){$('aMsg').textContent=AERR[r.erro]||r.erro;return}
+  ['aCode','aPe','aPg','aPg2'].forEach(i=>$(i).value='');setToken(r);const d=await rpc('app_inicio',{p_token:TOKEN});authOk(d)}catch(e){$('aMsg').textContent='Sem conexão com o banco.'}};
+$('btnSair').onclick=async()=>{if(OPS.length&&!confirm('Ainda há '+OPS.length+' alteração(ões) não salvas no banco. Sair mesmo assim?'))return;try{await rpc('app_sair',{p_token:TOKEN})}catch(e){}
+ TOKEN='';PAPEL='';localStorage.removeItem('conf-token');localStorage.removeItem('conf-papel');clearInterval(pollT);whoLabel();showAuth('Você saiu.')};
+function needGestor(msg,then){ask('Precisa do gestor','<p>'+esc(msg)+'</p><p>Digite o PIN do gestor para continuar como gestor neste aparelho.</p><input id="gPin" type="password" inputmode="numeric" autocomplete="off" style="width:100%" aria-label="PIN do gestor"><p id="gMsg" class="note"></p>',()=>{},'gPin');
+ const b=$('dYes');b.textContent='Entrar como gestor';
+ const go=async()=>{const pin=$('gPin').value;if(!pin)return;$('gMsg').textContent='Conferindo…';try{const r=await rpc('app_login',{p_pin:pin});if(r.erro||r.papel!=='gestor'){$('gMsg').textContent=r.erro==='bloqueado'?AERR.bloqueado:'Esse não é o PIN do gestor.';return}
+  setToken(r);$('dlg').classList.remove('on');render();if(then)then();else if(!locked())$('code').focus()}catch(e){$('gMsg').textContent='Sem conexão com o banco.'}};
+ b.onclick=go;$('gPin').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}}}
+window.addEventListener('beforeunload',e=>{if(OPS.length){e.preventDefault();e.returnValue=''}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)kick()});
+
+
+/* lotes panel */
+function allLotes(){const by={};LOTES.forEach(l=>by[l.id]=l);if(M.rec||by[M.id])by[M.id]=Object.assign({},by[M.id]||{},body());return Object.values(by)}
+function renderLotes(){const list=allLotes();list.sort((a,b)=>b.criado-a.criado);
+ $('lList').innerHTML=(ONLINE?'':'<p class="alert w">Sem conexão agora: mostrando o que foi carregado por último.</p>')+list.map(l=>{const t=l.totais||{ok:0,av:0,un:0};return '<div class="lot'+(l.id===M.id?' cur':'')+'"><div><b>'+esc(l.nome)+'</b> <span class="tag t-'+esc(l.status||'aberta')+'">'+esc(STATUS[l.status]||'Aberto')+'</span><div class="meta">'+esc([l.rec&&l.rec.nf?'NF '+l.rec.nf:'',l.rec&&l.rec.forn||'',fmt(l.rec&&l.rec.iniciadoEm||l.criado)].filter(Boolean).join(' · '))+' · '+(t.ok+t.av+t.un)+' peças · '+t.ok+' sem avaria · '+t.av+' com avaria'+(t.un?' · '+t.un+' não encontradas':'')+'</div></div>'+(l.id===M.id?'<span class="note">aberto agora</span>':'<span style="display:flex;gap:6px"><button data-open="'+esc(l.id)+'">Abrir</button>'+(PAPEL==='gestor'?'<button data-del="'+esc(l.id)+'">Excluir</button>':'')+'</span>')+'</div>'}).join('')}
+$('btnLotes').onclick=()=>{renderLotes();$('lotes').classList.add('on');$('lClose').focus()};
+$('lClose').onclick=()=>{$('lotes').classList.remove('on');if(!locked())$('code').focus()};
+$('lList').addEventListener('click',async e=>{const b=e.target.closest('button[data-open]');if(!b)return;const d=allLotes().find(l=>l.id===b.dataset.open);if(!d)return;await flush();openLote(d);$('lotes').classList.remove('on');if(!locked())$('code').focus()});
+$('lList').addEventListener('click',e=>{const b=e.target.closest('button[data-del]');if(!b)return;const l=LOTES.find(x=>x.id===b.dataset.del);if(!l)return;
+ ask('Excluir o lote?','<p><b>'+esc(l.nome)+'</b> e todos os bipes dele serão apagados do banco. Não dá para desfazer.</p>'+(Object.keys(l.envio||{}).length?'<div class="alert w">Parte deste lote já foi lançada no Bling; excluir aqui não desfaz o lançamento lá.</div>':''),async()=>{try{const r=await rpc('app_excluir_lote',{p_token:TOKEN,p_lote:l.id});if(r.erro){aviso('Só o gestor exclui lotes.');return}LOTES=LOTES.filter(x=>x.id!==l.id);renderLotes()}catch(e){if(e.code!=='sessao')aviso('Sem conexão: o lote não foi excluído.')}});$('dYes').textContent='Excluir'});
+$('btnNovo').onclick=()=>{const empty=!S.t&&!Object.keys(S.c).length&&!M.rec;openSetup(empty?'cur':'new')};
+$('btnEditRec').onclick=()=>openSetup('cur');
+
+/* events */
+$('f').addEventListener('submit',e=>{e.preventDefault();const v=$('code').value;$('code').value='';scan(v);$('code').focus()});
+$('mOk').onclick=()=>setMode('ok');$('mAv').onclick=()=>setMode('av');
+const overlayOn=()=>$('auth').classList.contains('on')||$('dlg').classList.contains('on')||$('lotes').classList.contains('on')||$('rel').classList.contains('on')||$('setup').classList.contains('on');
+document.addEventListener('keydown',e=>{
+ if(overlayOn())return;
+ const a=document.activeElement;const typing=a&&(a.id==='filter'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||(a.tagName==='INPUT'&&a.id!=='code'));
+ if(typing)return;
+ if(e.key===' '||e.code==='Space'){e.preventDefault();toggleMode();return}
+ if(e.key==='F2'){e.preventDefault();setMode('ok');return}
+ if(e.key==='F4'){e.preventDefault();setMode('av');return}
+ if(!locked()&&a!==$('code')&&e.key.length===1&&!e.ctrlKey&&!e.metaKey)$('code').focus()});
+document.addEventListener('click',e=>{if(e.target.closest('.catb')){refreshCatalog();return}const b=e.target.closest('button[data-a]');if(!b||locked())return;const k=b.dataset.k,a=b.dataset.a,c=cnt(k);
+ if(a==='ok-'&&c.ok>0)ev(k,'ok',-1,'ajuste');else if(a==='av-'&&c.av>0)ev(k,'av',-1,'ajuste');else if(a==='mv'&&c.ok>0){ev(k,'ok',-1,'ajuste');ev(k,'av',1,'ajuste')}else if(a==='del')op({t:'rekey',lote:M.id,de:k,para:null});
+ render()});
+document.addEventListener('change',e=>{const s=e.target.closest('select[data-u]');if(!s||!s.value||locked())return;const k=s.dataset.u,raw=k.slice(2),id=+s.value;MAP[raw]=id;op({t:'vinc',raw,pid:id});op({t:'rekey',lote:M.id,de:k,para:'p:'+id});render();$('code').focus()});
+$('filter').oninput=render;
+$('undo').onclick=()=>{if(locked())return;const l=undoLast();if(!l){$('code').focus();return}
+ $('last').innerHTML='<div class="q">↶</div><div><div class="n">Bipe desfeito</div><div class="m">'+esc(l.r)+' · '+(l.m==='av'?'com avaria':'sem avaria')+'</div></div>';render();$('code').focus()};
+$('expB').onclick=()=>{const bad=[];const exp={};$('expT').value.split(/\n/).forEach(line=>{const[s,q]=line.split(/[;\t,]/).map(x=>x&&x.trim());if(!s)return;const p=BYSKU.get(norm(s))||BYSKU.get(strip(norm(s)));const n=parseInt(q,10);if(!p||isNaN(n))bad.push(s);else exp[p.id]=(exp[p.id]||0)+n});
+ S.exp=exp;if(M.rec){const ss=new Set(M.rec.sel);Object.keys(exp).forEach(id=>ss.add(+id));M.rec.sel=[...ss]}$('expM').textContent=Object.keys(exp).length+' SKUs aplicados'+(bad.length?' · não reconhecidos: '+bad.join(', '):'');save();render()};
+function ask(t,html,fn,focusId){$('dT').textContent=t;$('dNo').textContent='Cancelar';$('dYes').textContent='Confirmar';$('dP').innerHTML=html;$('dlg').classList.add('on');$('dYes').style.display='';
+ $('dYes').onclick=()=>{$('dlg').classList.remove('on');fn();if(!locked())$('code').focus()};$('dNo').onclick=()=>{$('dlg').classList.remove('on');if(!locked())$('code').focus()};(focusId?$(focusId):$('dNo')).focus()}
+$('btnSend').onclick=()=>{if(locked())return;if(PAPEL!=='gestor'){needGestor('Só o gestor finaliza a contagem.',()=>$('btnSend').click());return}if(OPS.some(o=>o.lote===M.id&&o.t!=='meta')){aviso('Ainda há bipes sendo salvos no banco. Espere a mensagem “Salvo no banco” e tente de novo.');return}const T=totals();
+ if(T.ok+T.av===0){ask('Lote vazio','<p>Bipe as peças antes de solicitar o envio.</p>',()=>{});$('dYes').style.display='none';return}
+ if(T.un>0){ask('Há códigos não encontrados','<p>Este lote tem '+T.un+' peça(s) com código não encontrado no Bling. Vincule cada código a um produto (ou descarte) antes de solicitar o envio.</p>',()=>{});$('dYes').style.display='none';return}
+ const its=items();const fo=foraList(),fa=faltaBipar();const wr=(fo.length?'<div class="alert w"><b>Fora da pré-seleção:</b> '+esc(fo.map(r=>label(r.p)+' ('+r.t+')').join(', '))+'</div>':'')+(fa.length?'<div class="alert w"><b>Selecionados e não bipados ('+fa.length+'):</b> '+esc(fa.map(label).join(', '))+'</div>':'');
+ ask('Finalizar a contagem?',wr+'<p>Confira o que será lançado <b>quando você confirmar o envio</b>:</p><table class="sumt"><tr><td>Sem avaria → depósito <b>Geral</b></td><td class="num"><b>'+T.ok+'</b> peças</td></tr><tr><td>Com avaria → depósito <b>Avarias</b></td><td class="num"><b>'+T.av+'</b> peças</td></tr><tr><td>Produtos diferentes</td><td class="num">'+its.length+'</td></tr></table><p class="note">Ao confirmar, o lote é travado e fica “Aguardando envio ao Bling”. <b>Nada é lançado agora.</b> Depois o gestor pede o envio (por produto ou tudo) no painel que aparece, e o Claude lança no Bling só depois de vocês confirmarem o resumo no chat.</p>',()=>{M.status='solicitada';M.solicitadoEm=Date.now();save();render();
+  $('last').innerHTML='<div class="q">✓</div><div><div class="n">Contagem finalizada</div><div class="m">Agora peça o envio no painel “Pedir envio ao Bling” logo abaixo.</div></div>'})};
+$('copy').onclick=async()=>{const T=totals(),its=items();const txt='Conferência — '+M.nome+' ('+STATUS[M.status]+')\nTotal: '+(T.ok+T.av+T.un)+' peças | sem avaria: '+T.ok+' | com avaria: '+T.av+' | não encontradas: '+T.un+'\n\nSKU;Produto;Sem avaria;Com avaria\n'+its.map(i=>(i.sku||'sem SKU')+';'+i.nome+';'+i.ok+';'+i.avaria).join('\n');
+ try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copiado!'}catch(e){$('copy').textContent='Não foi possível copiar'}setTimeout(()=>$('copy').textContent='Copiar resumo',1800);if(!locked())$('code').focus()};
+
+
+/* exportar relatório (PDF / Word) */
+let RM=null;const JSL={};
+function loadJs(src){return JSL[src]||(JSL[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete JSL[src];no(new Error('Não foi possível carregar '+src))};document.head.appendChild(s)}))}
+const l1=t=>String(t==null?'':t).replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/→/g,'->').replace(/…/g,'...').replace(/[—–]/g,'-').replace(/[^\x00-\xFF]/g,'');
+function expTables(){const R=RM;const T=[];
+ T.push({t:'Peças com avaria',h:['Peça','SKU','Com avaria','% do SKU'],r:R.avRows.map(r=>[label(r.p),r.p.sku||'sem SKU',r.av,pct(r.av,r.t)]),n:[2,3]});
+ const h=['Peça','SKU','Sem avaria','Com avaria','Total'].concat(R.hasExp?['Esperado','Dif.']:[]);
+ const body=R.rows.map(r=>[label(r.p),r.p.sku||'sem SKU',r.ok,r.av,r.t].concat(R.hasExp?[r.e??'-',r.e==null?'fora':(r.t-r.e===0?'ok':(r.t-r.e>0?'+':'')+(r.t-r.e))]:[]));
+ body.push(['TOTAL','',R.ok,R.av,R.ok+R.av].concat(R.hasExp?['','']:[]));
+ T.push({t:'Todas as peças',h,r:body,n:R.hasExp?[2,3,4,5,6]:[2,3,4],total:true});
+ if(R.fora.length)T.push({t:'Bipadas fora da pré-seleção',h:['Peça','SKU','Qtd.','Lote'],r:R.fora.map(x=>[label(x.p),x.p.sku||'sem SKU',x.t,x.l.nome]),n:[2]});
+ if(R.falta.length)T.push({t:'Selecionadas e não bipadas',h:['Peça','SKU','Lote'],r:R.falta.map(x=>[label(x.p),x.p.sku||'sem SKU',x.l.nome]),n:[]});
+ if(R.unk.length)T.push({t:'Códigos não encontrados',h:['Código','Sem avaria','Com avaria'],r:R.unk.map(([c,v])=>[c,v.ok,v.av]),n:[1,2]});
+ T.push({t:'Lotes incluídos',h:['Lote','NF','Situação','Peças','Sem avaria','Com avaria','Início'],r:R.ls.map(l=>{const t=l.id===M.id?totals():(l.totais||{ok:0,av:0,un:0});return[l.nome,(l.rec&&l.rec.nf)||'',STATUS[l.status]||'Aberto',t.ok+t.av+t.un,t.ok,t.av,fmt((l.rec&&l.rec.iniciadoEm)||l.criado)]}),n:[3,4,5]});
+ return T.filter(t=>t.r.length)}
+const fname=ext=>('Conferencia - '+RM.nome).replace(/[\\/:*?"<>|]/g,'-').slice(0,120)+' - '+new Date().toLocaleDateString('pt-BR').replace(/\//g,'-')+'.'+ext;
+async function saveFile(name,data,btn,label0){try{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);btn.textContent='Baixado!'}catch(e){btn.textContent='Não foi possível baixar'}setTimeout(()=>btn.textContent=label0,2200)}
+async function exportPdf(){const b=$('rPdf'),L0='Baixar PDF';if(!RM)return;b.textContent='Gerando…';
+ try{await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+  const doc=new window.jspdf.jsPDF({unit:'pt',format:'a4'});const W=doc.internal.pageSize.getWidth(),mx=40;let y=50;
+  doc.setFont('helvetica','bold');doc.setFontSize(18);doc.setTextColor(0,70,60);doc.text(l1('Relatório de conferência'),mx,y);y+=20;
+  doc.setFont('helvetica','normal');doc.setFontSize(11);doc.setTextColor(60);doc.text(l1(RM.nome+(RM.per?' - '+RM.per:'')),mx,y);y+=14;
+  if(RM.recRows.length){doc.autoTable({startY:y,body:RM.recRows.map(r=>[l1(r[0]),l1(r[1])]),theme:'plain',styles:{fontSize:9,cellPadding:2},columnStyles:{0:{textColor:110,cellWidth:140}},margin:{left:mx,right:mx}});y=doc.lastAutoTable.finalY+12}
+  doc.autoTable({startY:y,head:[['Peças bipadas','Sem avaria','Com avaria','SKUs','Não encontradas']],body:[[RM.tot,RM.ok,RM.av+' ('+pct(RM.av,RM.ok+RM.av)+')',RM.sk,RM.un]],theme:'grid',styles:{fontSize:11,halign:'center'},headStyles:{fillColor:[0,70,60],fontSize:9},margin:{left:mx,right:mx}});y=doc.lastAutoTable.finalY+18;
+  doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);doc.text(l1('O que importa'),mx,y);y+=14;doc.setFont('helvetica','normal');doc.setFontSize(10);
+  RM.find.forEach(f=>{const ls=doc.splitTextToSize(l1('- '+f),W-2*mx);if(y+ls.length*13>790){doc.addPage();y=50}doc.text(ls,mx,y);y+=ls.length*13+2});y+=8;
+  expTables().forEach(t=>{if(y>740){doc.addPage();y=50}doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);doc.text(l1(t.t),mx,y);y+=6;
+   const cs={};t.n.forEach(i=>cs[i]={halign:'right'});
+   doc.autoTable({startY:y,head:[t.h.map(l1)],body:t.r.map(r=>r.map(l1)),theme:'striped',styles:{fontSize:8.5,cellPadding:3},headStyles:{fillColor:[0,70,60]},columnStyles:cs,margin:{left:mx,right:mx},didParseCell:d=>{if(t.total&&d.section==='body'&&d.row.index===t.r.length-1)d.cell.styles.fontStyle='bold'}});y=doc.lastAutoTable.finalY+20});
+  const n=doc.getNumberOfPages(),gen=new Date().toLocaleString('pt-BR');for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(130);doc.text(l1('Gerado em '+gen+' - página '+i+' de '+n),mx,820)}
+  await saveFile(fname('pdf'),doc.output('blob'),b,L0)}catch(e){b.textContent='Erro ao gerar PDF';setTimeout(()=>b.textContent=L0,2500)}}
+const xe=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function wP(t,o={}){return '<w:p><w:pPr><w:spacing w:before="'+(o.before||0)+'" w:after="'+(o.after==null?100:o.after)+'"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>'+(o.b?'<w:b/>':'')+'<w:sz w:val="'+(o.sz||21)+'"/><w:color w:val="'+(o.c||'1A1A1A')+'"/></w:rPr><w:t xml:space="preserve">'+xe(t)+'</w:t></w:r></w:p>'}
+function wTbl(h,rows,num,opt={}){const W=10106,n=(h||rows[0]).length,cw=Math.floor(W/n);
+ const cell=(t,o)=>'<w:tc><w:tcPr><w:tcW w:w="'+cw+'" w:type="dxa"/>'+(o.fill?'<w:shd w:val="clear" w:color="auto" w:fill="'+o.fill+'"/>':'')+'</w:tcPr><w:p><w:pPr><w:spacing w:before="40" w:after="40"/>'+(o.r?'<w:jc w:val="right"/>':'')+'</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>'+(o.b?'<w:b/>':'')+'<w:sz w:val="'+(o.sz||18)+'"/><w:color w:val="'+(o.c||'1A1A1A')+'"/></w:rPr><w:t xml:space="preserve">'+xe(t)+'</w:t></w:r></w:p></w:tc>';
+ const bd='<w:tblBorders><w:top w:val="single" w:sz="4" w:color="BFBFBF"/><w:bottom w:val="single" w:sz="4" w:color="BFBFBF"/><w:insideH w:val="single" w:sz="4" w:color="DDDDDD"/>'+(opt.grid?'<w:left w:val="single" w:sz="4" w:color="BFBFBF"/><w:right w:val="single" w:sz="4" w:color="BFBFBF"/><w:insideV w:val="single" w:sz="4" w:color="DDDDDD"/>':'')+'</w:tblBorders>';
+ return '<w:tbl><w:tblPr><w:tblW w:w="'+W+'" w:type="dxa"/>'+(opt.plain?'':bd)+'</w:tblPr><w:tblGrid>'+Array(n).fill('<w:gridCol w:w="'+cw+'"/>').join('')+'</w:tblGrid>'+
+  (h?'<w:tr>'+h.map((t,i)=>cell(t,{fill:'00463C',c:'FFFFFF',b:true,r:num.includes(i)})).join('')+'</w:tr>':'')+
+  rows.map((r,ri)=>'<w:tr>'+r.map((t,i)=>cell(t,{r:num.includes(i),b:opt.total&&ri===rows.length-1,c:opt.firstMuted&&i===0?'707070':undefined})).join('')+'</w:tr>').join('')+'</w:tbl>'+wP('',{after:60})}
+async function exportDocx(){const b=$('rDoc'),L0='Baixar Word';if(!RM)return;b.textContent='Gerando…';
+ try{await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+  let x=wP('Relatório de conferência',{b:true,sz:36,c:'00463C',after:60})+wP(RM.nome+(RM.per?' – '+RM.per:''),{c:'555555',after:160});
+  if(RM.recRows.length)x+=wTbl(null,RM.recRows,[],{plain:true,firstMuted:true});
+  x+=wTbl(['Peças bipadas','Sem avaria','Com avaria','SKUs','Não encontradas'],[[RM.tot,RM.ok,RM.av+' ('+pct(RM.av,RM.ok+RM.av)+')',RM.sk,RM.un]],[0,1,2,3,4],{grid:true});
+  x+=wP('O que importa',{b:true,sz:26,before:120});RM.find.forEach(f=>x+=wP('• '+f,{after:60}));
+  expTables().forEach(t=>{x+=wP(t.t,{b:true,sz:26,before:200});x+=wTbl(t.h,t.r,t.n,{total:t.total})});
+  x+=wP('Gerado em '+new Date().toLocaleString('pt-BR'),{sz:16,c:'888888',before:200});
+  const doc='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+x+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1000" w:right="900" w:bottom="1000" w:left="900" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  const z=new window.JSZip();
+  z.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  z.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  z.file('word/document.xml',doc);
+  const blob=await z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  window.__lastDocx=blob;await saveFile(fname('docx'),blob,b,L0)}catch(e){b.textContent='Erro ao gerar Word';setTimeout(()=>b.textContent=L0,2500)}}
+$('rPdf').onclick=exportPdf;$('rDoc').onclick=exportDocx;
+
+/* pedido de envio ao Bling: a tela só registra o pedido; o lançamento é feito pelo Claude, no chat, com confirmação */
+function partsOf(id){const c=S.c['p:'+id]||{ok:0,av:0};const s=(S.sent||{})[id]||{};return[['ok',c.ok],['av',c.av]].filter(x=>x[1]>0).map(([k,q])=>({k,q,s:s[k]||null}))}
+const pend=x=>!x.s||x.s.st==='erro';
+function sendIds(){return Object.keys(S.c).filter(k=>k.startsWith('p:')&&S.c[k].ok+S.c[k].av>0).map(k=>+k.slice(2)).filter(id=>BYID.get(id))}
+function stTxt(x,id){if(!x)return'';if(x.s&&x.s.st==='ok')return'<span class="d-ok">enviado '+esc(fmt(x.s.em))+'</span>';if(x.s&&x.s.st==='verificar')return'<span class="d-pos">conferir no Bling</span>';
+ const er=x.s&&x.s.st==='erro'?'<span class="d-neg">erro</span> ':'';return er+(SENDREQ[id]?'<span class="d-pos">pedido '+esc(fmt(SENDREQ[id]))+'</span>':'<span class="note">pendente</span>')}
+function sendPanel(){if(M.status!=='solicitada'&&M.status!=='enviada')return'';const ids=sendIds();if(!ids.length)return'';
+ const open=ids.filter(id=>partsOf(id).some(pend));const notReq=open.filter(id=>!SENDREQ[id]),req=open.filter(id=>SENDREQ[id]);
+ return '<div class="unk" style="background:var(--card);border-color:var(--line)"><div class="bar"><h2 style="margin:0">Pedir envio ao Bling</h2>'+(notReq.length&&M.status==='solicitada'?'<button class="send" data-reqall="1">Pedir envio de tudo</button>':'')+'</div>'+
+ '<p class="note" style="margin-top:-4px">Entrada de estoque por produto: sem avaria no depósito Geral, com avaria no depósito Avarias. Aqui o gestor só registra o pedido. O lançamento no Bling é feito pelo Claude, no chat, depois que vocês confirmarem o resumo.</p>'+
+ (req.length?'<div class="alert i"><b>'+req.length+' produto(s) com envio pedido.</b> Para lançar, escreva no chat do Claude: <b>“envie os pedidos da conferência '+esc(M.nome)+'”</b>. O Claude mostra o resumo e só lança depois do seu ok.</div>':'')+
+ '<table class="stack"><thead><tr><th>Peça</th><th>SKU</th><th class="num">→ Geral</th><th>Situação</th><th class="num">→ Avarias</th><th>Situação</th><th></th></tr></thead><tbody>'+
+ ids.map(id=>{const p=BYID.get(id),ps=partsOf(id),ok=ps.find(x=>x.k==='ok'),av=ps.find(x=>x.k==='av');const pe=ps.some(pend);
+  return '<tr><td>'+esc(label(p))+'</td><td class="sku">'+esc(p.sku||'sem SKU')+'</td><td class="num">'+(ok?ok.q:'—')+'</td><td>'+stTxt(ok,id)+(ok&&ok.s&&ok.s.msg?'<div class="note">'+esc(ok.s.msg)+'</div>':'')+'</td><td class="num '+(av?'avn':'')+'">'+(av?av.q:'—')+'</td><td>'+stTxt(av,id)+(av&&av.s&&av.s.msg?'<div class="note">'+esc(av.s.msg)+'</div>':'')+'</td><td>'+(M.status==='solicitada'&&pe?(SENDREQ[id]?'<button data-unreq="'+id+'">Cancelar pedido</button>':'<button data-req="'+id+'">Pedir envio</button>'):'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
+function pedir(ids){if(PAPEL!=='gestor'){needGestor('Só o gestor pede o envio ao Bling.',()=>pedir(ids));return}
+ const todo=ids.map(id=>({id,ps:partsOf(id).filter(pend)})).filter(t=>t.ps.length);if(!todo.length)return;
+ const sum=k=>todo.reduce((a,t)=>a+t.ps.filter(x=>x.k===k).reduce((b,x)=>b+x.q,0),0),tOk=sum('ok'),tAv=sum('av');
+ ask('Pedir envio ao Bling?','<table class="sumt"><tr><td>Lote</td><td><b>'+esc(M.nome)+'</b></td></tr><tr><td>Operação</td><td>Entrada de estoque</td></tr><tr><td>Sem avaria → <b>Geral</b></td><td class="num"><b>'+tOk+'</b> peças</td></tr>'+(tAv?'<tr><td>Com avaria → <b>Avarias</b></td><td class="num"><b>'+tAv+'</b> peças</td></tr>':'')+'<tr><td>Produtos</td><td class="num">'+todo.length+'</td></tr></table>'+
+  '<table class="stack"><thead><tr><th>Peça</th><th>SKU</th><th class="num">Geral</th><th class="num">Avarias</th></tr></thead><tbody>'+todo.map(t=>{const p=BYID.get(t.id),o=t.ps.find(x=>x.k==='ok'),a=t.ps.find(x=>x.k==='av');return'<tr><td>'+esc(label(p))+'</td><td class="sku">'+esc(p.sku||'sem SKU')+'</td><td class="num">'+(o?o.q:'—')+'</td><td class="num">'+(a?a.q:'—')+'</td></tr>'}).join('')+'</tbody></table>'+
+  '<p class="note"><b>Nada é lançado agora.</b> Fica registrado como pedido. Depois, no chat do Claude, peça para enviar: ele mostra este resumo e só lança no Bling depois do seu ok.</p>',
+  async()=>{try{const r=await rpc('app_pedir_envio',{p_token:TOKEN,p_lote:M.id,p_produtos:todo.map(t=>t.id)});if(r.erro){aviso(r.erro==='so_gestor'?'Só o gestor pede o envio.':'O lote precisa estar com a contagem finalizada.');return}
+   todo.forEach(t=>SENDREQ[t.id]=Date.now());render();kick()}catch(e){if(e.code!=='sessao')aviso('Sem conexão: o pedido não foi registrado. Tente de novo.')}});$('dYes').textContent='Registrar pedido'}
+async function cancelarPedido(id){if(PAPEL!=='gestor'){needGestor('Só o gestor cancela um pedido de envio.',()=>cancelarPedido(id));return}
+ try{const r=await rpc('app_cancelar_pedido',{p_token:TOKEN,p_lote:M.id,p_produtos:[id]});if(r.erro){aviso('Só o gestor cancela pedidos.');return}delete SENDREQ[id];render();kick()}catch(e){if(e.code!=='sessao')aviso('Sem conexão: o pedido não foi cancelado.')}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-req],[data-reqall],[data-unreq]');if(!b||M.status!=='solicitada')return;
+ if(b.dataset.reqall)pedir(sendIds());else if(b.dataset.req)pedir([+b.dataset.req]);else cancelarPedido(+b.dataset.unreq)});
+
+
+$('btnExp').onclick=()=>$('btnRel').click();
+
+/* catálogo ao vivo do Bling */
+const SHORT={16719544265:'Bermuda Masc. Essential',16716958388:'Legging Fem. Essential',16719543587:'Calça Masc. Essential',16719545762:'Baby Tee Fem. Essential',16719545274:'Camiseta Masc. Essential',16744661070:'Camiseta Masc. Essential Marrom',16719544681:'Macaquinho Fem. Essential',16719536790:'Shorts Fem. Essential',16719542748:'Top Fem. Essential'};
+let CATINFO={em:Date.parse('2026-12-05T14:30:00Z'),fonte:'carregado na montagem da tela'};
+function setCatalog(np){const old=CAT.slice();P.length=0;np.forEach(g=>P.push(g));CAT.length=0;BYID.clear();BYSKU.clear();
+ P.forEach(([nm,vs])=>vs.forEach(([id,sku,cor,tam,est])=>CAT.push({id,sku,nm,cor,tam,est})));
+ const ids=new Set(CAT.map(p=>p.id));old.forEach(p=>{if(!ids.has(p.id))CAT.push(Object.assign({},p,{inativo:true}))});
+ CAT.forEach(p=>{BYID.set(p.id,p);if(p.sku&&!p.inativo){BYSKU.set(norm(p.sku),p);BYSKU.set(strip(norm(p.sku)),p)}})}
+function parseBling(payload){let d=payload;if(typeof d==='string'){const i=d.indexOf('\n---');d=JSON.parse(i>0?d.slice(0,i):d)}
+ const rows=(d&&d.data)||[];const par={},groups=new Map();
+ rows.forEach(r=>{if(r.formato==='V')par[r.id]=r.nome});
+ rows.forEach(r=>{if(r.formato==='V')return;const pid=r.idProdutoPai||r.id;const base=SHORT[pid]||String(par[pid]||r.nome).replace(/\s*Cor:.*$/,'').replace(/\s+(WeMova|Wemova)$/i,'');
+  const m=/Cor:([^;]+)/.exec(r.nome||''),t=/Tamanho:([^;]+)/.exec(r.nome||'');
+  if(!groups.has(pid))groups.set(pid,[base,[]]);groups.get(pid)[1].push([Number(r.id),String(r.codigo||''),m?m[1].trim():'—',t?t[1].trim():'único',Number(r.estoque&&r.estoque.saldoVirtualTotal)||0])});
+ const ord={P:1,M:2,G:3,GG:4};const out=[...groups.values()];out.forEach(g=>g[1].sort((a,b)=>a[2].localeCompare(b[2])||((ord[a[3]]||9)-(ord[b[3]]||9))));
+ if(!out.length)throw new Error('vazio');return out}
+function diffCat(oldC,newP){const o=new Map(oldC.map(p=>[p.id,p]));const ch=[],nw=[],gone=[];const seen=new Set();
+ newP.forEach(([nm,vs])=>vs.forEach(([id,sku,cor,tam])=>{seen.add(id);const a=o.get(id),lb=nm+' · '+cor+' · '+tam;if(!a)nw.push(lb+(sku?' ('+sku+')':''));else if(a.sku!==sku)ch.push(lb+': '+(a.sku||'sem SKU')+' → '+(sku||'sem SKU'))}));
+ oldC.forEach(p=>{if(!seen.has(p.id)&&!p.inativo)gone.push(label(p))});return{ch,nw,gone}}
+function reResolve(){if(M.status!=='aberta'||!M.rec)return 0;let moved=0;for(const k of Object.keys(S.c)){if(!k.startsWith('u:'))continue;const raw=k.slice(2);const p=MAP[raw]?BYID.get(MAP[raw]):(BYSKU.get(raw)||BYSKU.get(strip(raw)));if(!p)continue;const c=S.c[k];moved+=c.ok+c.av;op({t:'rekey',lote:M.id,de:k,para:'p:'+p.id})}return moved}
+function catLabel(){const b=$('btnCat');if(b)b.title='Catálogo: '+CATINFO.fonte+' · '+fmt(CATINFO.em)}
+let catBusy=false;
+async function refreshCatalog(){if(catBusy)return;catBusy=true;const b=$('btnCat');b.disabled=true;b.textContent='Carregando…';let msg='';
+ try{const d=await rpc('app_inicio',{p_token:TOKEN});const old=CAT.slice();let df={ch:[],nw:[],gone:[]};if(d.catalogo&&d.catalogo.P)df=diffCat(old,d.catalogo.P);
+  const prevMap=JSON.stringify(MAP);applyInicio(d,true);lastFull=Date.now();recompute();const moved=reResolve();render();
+  msg='<p><b>'+CAT.filter(p=>!p.inativo).length+' variações no catálogo</b>, atualizado do Bling em '+esc(fmt(CATINFO.em))+'.</p>'+(df.ch.length?'<div class="alert i"><b>SKUs alterados ('+df.ch.length+'):</b><br>'+df.ch.map(esc).join('<br>')+'</div>':'')+(df.nw.length?'<div class="alert i"><b>Novas variações ('+df.nw.length+'):</b><br>'+df.nw.slice(0,10).map(esc).join('<br>')+'</div>':'')+(df.gone.length?'<div class="alert w"><b>Não aparecem mais como ativas ('+df.gone.length+'):</b><br>'+df.gone.slice(0,10).map(esc).join('<br>')+'</div>':'')+(moved?'<div class="alert i"><b>'+moved+' peça(s) que estavam como “não encontradas” foram reconhecidas.</b></div>':'')+
+   '<div class="alert w">Mudou um SKU no Bling agora há pouco? Peça no chat do Claude: <b>“atualize os SKUs da conferência”</b>. Quando ele avisar que terminou, clique aqui de novo.</div>'}
+ catch(e){msg='<p>Sem conexão com o banco agora. Os SKUs atuais continuam valendo.</p>'}
+ b.disabled=false;b.textContent='Recarregar catálogo';catBusy=false;
+ ask('Catálogo de SKUs',msg,()=>{});$('dYes').style.display='none';$('dNo').textContent='Fechar'}
+$('btnCat').onclick=refreshCatalog;catLabel();
+
+
+/* preparação do recebimento */
+let SU={mode:'new',sel:new Map()};
+function openSetup(m){SU.mode=m;const r=m==='cur'&&M.rec?M.rec:null;SU.sel=new Map();
+ if(r){r.sel.forEach(id=>SU.sel.set(id,S.exp[id]!=null?String(S.exp[id]):''))}else if(m==='cur'){Object.keys(S.exp).forEach(id=>SU.sel.set(+id,String(S.exp[id])))}
+ $('suId').value=r?r.ident:'';$('suForn').value=r?r.forn||'':'';$('suNf').value=r?r.nf||'':'';$('suObs').value=r?r.obs||'':'';$('suQ').value='';
+ $('suA').hidden=false;$('suB').hidden=true;renderSu();$('setup').classList.add('on');$('suId').focus()}
+function suVisible(){const q=norm($('suQ').value).split(/\s+/).filter(Boolean);return CAT.filter(p=>q.every(w=>norm(label(p)+' '+p.sku).includes(w)))}
+function suSum(){let n=0,qt=0;const fams=new Set();SU.sel.forEach((v,id)=>{n++;fams.add(BYID.get(id).nm);const x=parseInt(v,10);if(!isNaN(x))qt+=x});$('suSum').textContent=n?n+' variação(ões) de '+fams.size+' produto(s)'+(qt?' · '+qt+' peças esperadas':''):'Nenhuma peça marcada ainda'}
+function renderSu(){const vis=new Set(suVisible().map(p=>p.id));
+ $('suList').innerHTML=P.map(([nm,vs],gi)=>{const v2=vs.filter(v=>vis.has(v[0]));if(!v2.length)return'';const on=vs.filter(v=>SU.sel.has(v[0])).length;
+  return '<div class="sg"><label class="sh"><input type="checkbox" data-g="'+gi+'"'+(on===vs.length?' checked':'')+'> <b>'+esc(nm)+'</b> <span class="note">'+on+' de '+vs.length+' marcadas</span></label><div class="sv">'+v2.map(v=>{const id=v[0],ck=SU.sel.has(id);return '<div class="vrow'+(ck?' on':'')+'"><label><input type="checkbox" data-v="'+id+'"'+(ck?' checked':'')+'><span>'+esc(v[2]+' '+v[3])+'<br><span class="sku">'+(v[1]?'SKU '+esc(v[1]):'sem SKU no Bling')+'</span></span></label><input class="qty" type="number" min="0" inputmode="numeric" placeholder="qtd" aria-label="Quantidade esperada" data-q="'+id+'" value="'+esc(ck?SU.sel.get(id):'')+'"'+(ck?'':' disabled')+'></div>'}).join('')+'</div></div>'}).join('')||'<div class="empty">Nenhuma peça com esse filtro.</div>';
+ $('suList').querySelectorAll('input[data-g]').forEach(g=>{const vs=P[+g.dataset.g][1];const on=vs.filter(v=>SU.sel.has(v[0])).length;g.indeterminate=on>0&&on<vs.length});suSum()}
+$('suList').addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.g!=null){const vis=new Set(suVisible().map(p=>p.id));P[+t.dataset.g][1].forEach(v=>{if(!vis.has(v[0]))return;if(t.checked){if(!SU.sel.has(v[0]))SU.sel.set(v[0],'')}else SU.sel.delete(v[0])});renderSu()}
+ else if(t.dataset.v){const id=+t.dataset.v;if(t.checked)SU.sel.set(id,'');else SU.sel.delete(id);renderSu();const q=$('suList').querySelector('[data-q="'+id+'"]');if(t.checked&&q)q.focus()}});
+$('suList').addEventListener('input',e=>{const t=e.target;if(t.dataset.q){SU.sel.set(+t.dataset.q,t.value);suSum()}});
+$('suQ').oninput=renderSu;
+$('suAll').onclick=()=>{suVisible().forEach(p=>{if(!SU.sel.has(p.id))SU.sel.set(p.id,'')});renderSu()};
+$('suNone').onclick=()=>{SU.sel.clear();renderSu()};
+$('suCancel').onclick=()=>{$('setup').classList.remove('on');if(!locked())$('code').focus()};
+$('suNext').onclick=()=>{const id=$('suId').value.trim();
+ if(!id){$('suId').focus();$('suSum').textContent='Preencha a identificação do recebimento.';return}
+ if(!SU.sel.size){$('suSum').textContent='Marque pelo menos uma peça.';return}
+ const ini=SU.mode==='cur'&&M.rec?M.rec.iniciadoEm:Date.now();let qt=0;
+ const groups={};SU.sel.forEach((v,pid)=>{const p=BYID.get(pid);(groups[p.nm]=groups[p.nm]||[]).push([p,v]);const x=parseInt(v,10);if(!isNaN(x))qt+=x});
+ const semSku=[...SU.sel.keys()].map(i=>BYID.get(i)).filter(p=>!p.sku);
+ const f=(l,v)=>v?'<tr><td>'+l+'</td><td>'+esc(v)+'</td></tr>':'';
+ $('suRev').innerHTML='<table class="sumt"><tr><td>Recebimento</td><td><b>'+esc(id)+'</b></td></tr>'+f('Fornecedor',$('suForn').value.trim())+f('NF / pedido',$('suNf').value.trim())+f('Observações',$('suObs').value.trim())+'<tr><td>Data e hora de início</td><td><b>'+esc(new Date(ini).toLocaleString('pt-BR'))+'</b></td></tr><tr><td>Peças selecionadas</td><td>'+SU.sel.size+' variação(ões)'+(qt?' · '+qt+' peças esperadas':'')+'</td></tr></table>'+
+  (semSku.length?'<div class="alert w"><b>'+semSku.length+' variação(ões) sem SKU no Bling:</b> '+esc(semSku.map(label).join(', '))+'. Na hora de bipar, vincule o código da etiqueta a essas peças.</div>':'')+
+  '<table class="stack"><thead><tr><th>Peça</th><th>Variação</th><th>SKU no Bling</th><th class="num">Esperado</th></tr></thead><tbody>'+Object.entries(groups).map(([nm,arr])=>arr.map(([p,v])=>'<tr><td>'+esc(nm)+'</td><td>'+esc(p.cor+' '+p.tam)+'</td><td class="sku">'+esc(p.sku||'sem SKU')+'</td><td class="num">'+(v!==''&&!isNaN(parseInt(v,10))?parseInt(v,10):'—')+'</td></tr>').join('')).join('')+'</tbody></table>'+
+  (SU.mode==='new'?'<p class="note">O recebimento atual continua salvo em “Lotes salvos”.</p>':'');
+ $('suA').hidden=true;$('suB').hidden=false;$('suGo').focus()};
+$('suBack').onclick=()=>{$('suB').hidden=true;$('suA').hidden=false};
+$('suGo').onclick=async()=>{const now=Date.now();const exp={};SU.sel.forEach((v,id)=>{const x=parseInt(v,10);if(!isNaN(x))exp[id]=x});
+ const rec={ident:$('suId').value.trim(),forn:$('suForn').value.trim(),nf:$('suNf').value.trim(),obs:$('suObs').value.trim(),sel:[...SU.sel.keys()],iniciadoEm:SU.mode==='cur'&&M.rec?M.rec.iniciadoEm:now,confirmadoEm:now};
+ if(SU.mode==='new'){novoLocal()}else if(!M.rec&&!S.t){M.criado=now}
+ M.rec=rec;M.nome=rec.ident;S.exp=exp;$('expT').value='';$('expM').textContent='';
+ $('setup').classList.remove('on');$('last').className='last';$('last').innerHTML='<div class="q">'+(totals().ok+totals().av+totals().un)+'</div><div><div class="n">'+esc(M.nome)+'</div><div class="m">Recebimento confirmado em '+esc(new Date(now).toLocaleString('pt-BR'))+' · '+rec.sel.length+' variações selecionadas. Pode bipar.</div></div>';
+ setMode('ok');save();render();$('code').focus()};
+/* relatório */
+function agg(ls){const c={},exp={},fora=[],falta=[];ls.forEach(l=>{let st;try{st=l.id===M.id?S:JSON.parse(l.state||'{}')}catch(e){st={}}
+ for(const[k,v]of Object.entries(st.c||{})){const x=c[k]||(c[k]={ok:0,av:0});x.ok+=v.ok||0;x.av+=v.av||0}
+ for(const[id,n]of Object.entries(st.exp||{}))exp[id]=(exp[id]||0)+n;
+ const rec=l.id===M.id?M.rec:l.rec;const sel=new Set((rec&&rec.sel)||[]);if(sel.size){for(const[k,v]of Object.entries(st.c||{})){if(!k.startsWith('p:')||(v.ok||0)+(v.av||0)===0)continue;const id=+k.slice(2);if(!sel.has(id))fora.push({l,p:BYID.get(id),t:(v.ok||0)+(v.av||0)})}sel.forEach(id=>{const v=(st.c||{})['p:'+id];if(!v||(v.ok||0)+(v.av||0)===0)falta.push({l,p:BYID.get(id)})})}});return{c,exp,fora:fora.filter(x=>x.p),falta:falta.filter(x=>x.p)}}
+const pct=(a,b)=>b?(100*a/b).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'0%';
+let RTXT='';
+function renderRel(){const all=allLotes().sort((a,b)=>b.criado-a.criado);const sel=$('rSel');const cur=sel.value||M.id;
+ sel.innerHTML='<option value="*">Todos os lotes ('+all.length+')</option>'+all.map(l=>'<option value="'+esc(l.id)+'">'+esc(l.nome)+' · '+esc(STATUS[l.status]||'Aberto')+'</option>').join('');
+ sel.value=[...sel.options].some(o=>o.value===cur)?cur:M.id;
+ const ls=sel.value==='*'?all:all.filter(l=>l.id===sel.value);const A=agg(ls);
+ const rows=[];let ok=0,av=0,un=0;const unk=[];
+ for(const[k,v]of Object.entries(A.c)){if(v.ok+v.av===0)continue;if(k.startsWith('u:')){un+=v.ok+v.av;unk.push([k.slice(2),v]);continue}const p=BYID.get(+k.slice(2));if(!p)continue;ok+=v.ok;av+=v.av;rows.push({p,ok:v.ok,av:v.av,t:v.ok+v.av,e:A.exp[p.id]})}
+ for(const id of Object.keys(A.exp))if(!rows.find(r=>r.p.id===+id)){const p=BYID.get(+id);if(p)rows.push({p,ok:0,av:0,t:0,e:A.exp[id]})}
+ rows.sort((a,b)=>CAT.indexOf(a.p)-CAT.indexOf(b.p));
+ const tot=ok+av+un,hasExp=Object.keys(A.exp).length>0;
+ const fam={};rows.forEach(r=>{const f=fam[r.p.nm]||(fam[r.p.nm]={ok:0,av:0});f.ok+=r.ok;f.av+=r.av});
+ const fmax=Math.max(1,...Object.values(fam).map(f=>f.ok+f.av));
+ const avRows=rows.filter(r=>r.av>0).sort((a,b)=>b.av-a.av);
+ const div=hasExp?rows.filter(r=>r.e==null?r.t>0:r.t!==r.e):[];
+ const st={aberta:0,solicitada:0,enviada:0};ls.forEach(l=>st[l.status||'aberta']++);
+ const per=ls.length?fmt(Math.min(...ls.map(l=>l.criado)))+(ls.length>1?' a '+fmt(Math.max(...ls.map(l=>l.atualizado||l.criado))):''):'';
+ const find=[];
+ find.push(tot+' peças bipadas: '+ok+' sem avaria ('+pct(ok,ok+av)+') e '+av+' com avaria ('+pct(av,ok+av)+').');
+ if(avRows.length)find.push('Mais avarias: '+avRows.slice(0,3).map(r=>label(r.p)+' ('+r.av+')').join(', ')+'.');
+ if(un)find.push(un+' peça(s) com código não encontrado no Bling; precisam ser vinculadas antes do envio.');
+ if(hasExp)find.push(div.length?div.length+' SKU(s) com diferença em relação à lista esperada.':'Tudo confere com a lista esperada.');
+ if(A.fora.length)find.push(A.fora.reduce((a,x)=>a+x.t,0)+' peça(s) bipada(s) fora da pré-seleção: '+A.fora.map(x=>label(x.p)+' ('+x.t+')').join(', ')+'.');
+ if(A.falta.length)find.push(A.falta.length+' variação(ões) selecionada(s) e não bipada(s).');
+ find.push(ls.length+' lote(s): '+st.aberta+' aberto(s), '+st.solicitada+' aguardando envio, '+st.enviada+' enviado(s) ao Bling.');
+ const noSku=rows.filter(r=>!r.p.sku&&r.t>0);if(noSku.length)find.push(noSku.length+' produto(s) bipado(s) sem SKU cadastrado no Bling.');
+ const one=ls.length===1?ls[0]:null,rc=one?(one.id===M.id?M.rec:one.rec):null;const dh=t=>t?new Date(t).toLocaleString('pt-BR'):'';
+ const recRows=rc?[['Recebimento',rc.ident],['Fornecedor',rc.forn],['NF / pedido',rc.nf],['Observações',rc.obs],['Início (data e hora)',dh(rc.iniciadoEm)],['Envio solicitado',dh(one.solicitadoEm)],['Enviado ao Bling',dh(one.enviadoEm)],['Peças pré-selecionadas',rc.sel.length+' variação(ões)']].filter(r=>r[1]):[];
+ $('rBody').innerHTML='<p class="note" style="margin:4px 0 0">'+esc(ls.length===1?ls[0].nome:'Todos os lotes')+(per?' · '+esc(per):'')+'</p>'+(recRows.length?'<table class="sumt">'+recRows.map(r=>'<tr><td style="width:12em;color:var(--mut)">'+esc(r[0])+'</td><td>'+esc(r[1])+'</td></tr>').join('')+'</table>':'')+
+ '<div class="rk">'+[[tot,'peças bipadas'],[ok,'sem avaria'],[av,'com avaria · '+pct(av,ok+av),'avc'],[rows.filter(r=>r.t>0).length,'SKUs diferentes'],[un,'não encontradas','unc']].map(([v,l,c])=>'<div class="'+(c||'')+'"><b>'+v+'</b><span>'+l+'</span></div>').join('')+'</div>'+
+ '<h3>O que importa</h3><ul class="find">'+find.map(f=>'<li>'+esc(f)+'</li>').join('')+'</ul>'+
+ (rows.length?'<h3>Por produto</h3><div class="fam">'+Object.entries(fam).map(([n,f])=>'<span>'+esc(n)+'</span><span class="tr"><i class="o" style="width:'+(100*f.ok/fmax)+'%"></i><i class="a" style="width:'+(100*f.av/fmax)+'%"></i></span><span class="num" style="white-space:nowrap">'+f.ok+' + <b class="avn">'+f.av+'</b></span>').join('')+'</div><div class="legend"><i style="background:#00463c"></i>sem avaria<i style="background:var(--av)"></i>com avaria</div>':'')+
+ (avRows.length?'<h3>Peças com avaria</h3><table class="stack"><thead><tr><th>Peça</th><th>SKU</th><th class="num">Com avaria</th><th class="num">% do SKU</th></tr></thead><tbody>'+avRows.map(r=>'<tr><td>'+esc(label(r.p))+'</td><td class="sku">'+esc(r.p.sku||'sem SKU')+'</td><td class="num avn">'+r.av+'</td><td class="num">'+pct(r.av,r.t)+'</td></tr>').join('')+'</tbody></table>':'')+
+ (rows.length?'<h3>Todas as peças</h3><div class="scroll"><table class="stack"><thead><tr><th>Peça</th><th>Cor</th><th>Tam.</th><th>SKU</th><th class="num">Sem avaria</th><th class="num">Com avaria</th><th class="num">Total</th>'+(hasExp?'<th class="num">Esperado</th><th class="num">Dif.</th>':'')+'<th class="num">Saldo Bling em '+new Date(CATINFO.em).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+'</th><th class="num">Geral após entrada</th></tr></thead><tbody>'+rows.map(r=>{const d=r.e==null?'':r.t-r.e;return '<tr><td>'+esc(r.p.nm)+'</td><td>'+esc(r.p.cor)+'</td><td>'+esc(r.p.tam)+'</td><td class="sku">'+esc(r.p.sku||'sem SKU')+'</td><td class="num">'+r.ok+'</td><td class="num '+(r.av?'avn':'')+'">'+r.av+'</td><td class="num"><b>'+r.t+'</b></td>'+(hasExp?'<td class="num">'+(r.e??'—')+'</td><td class="num"><span class="'+(d===''?'d-pos':d===0?'d-ok':d>0?'d-pos':'d-neg')+'">'+(d===''?'fora':d===0?'ok':(d>0?'+':'')+d)+'</span></td>':'')+'<td class="num">'+r.p.est+'</td><td class="num">'+(r.p.est+r.ok)+'</td></tr>'}).join('')+'<tr><td><b>Total</b></td><td></td><td></td><td></td><td class="num"><b>'+ok+'</b></td><td class="num avn">'+av+'</td><td class="num"><b>'+(ok+av)+'</b></td>'+(hasExp?'<td></td><td></td>':'')+'<td></td><td></td></tr></tbody></table></div><p class="note">“Saldo Bling em '+new Date(CATINFO.em).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+'” é o saldo da última atualização do catálogo; antes de lançar, o Claude confere o saldo atualizado. “Geral após entrada” soma só as peças sem avaria; as com avaria vão para o depósito Avarias.</p>':'<div class="empty">Nenhuma peça bipada neste recorte.</div>')+
+ (unk.length?'<h3>Códigos não encontrados</h3><table class="stack"><thead><tr><th>Código</th><th class="num">Sem avaria</th><th class="num">Com avaria</th></tr></thead><tbody>'+unk.map(([c,v])=>'<tr><td>'+esc(c)+'</td><td class="num">'+v.ok+'</td><td class="num">'+v.av+'</td></tr>').join('')+'</tbody></table>':'')+
+ (div.length?'<h3>Diferenças com a lista esperada</h3><table class="stack"><thead><tr><th>Peça</th><th>SKU</th><th class="num">Esperado</th><th class="num">Contado</th><th class="num">Dif.</th></tr></thead><tbody>'+div.map(r=>'<tr><td>'+esc(label(r.p))+'</td><td class="sku">'+esc(r.p.sku||'sem SKU')+'</td><td class="num">'+(r.e??'—')+'</td><td class="num">'+r.t+'</td><td class="num">'+(r.e==null?'fora da lista':(r.t-r.e>0?'+':'')+(r.t-r.e))+'</td></tr>').join('')+'</tbody></table>':'')+
+ (A.fora.length?'<h3>Bipadas fora da pré-seleção</h3><table class="stack"><thead><tr><th>Peça</th><th>SKU</th><th class="num">Qtd.</th><th>Lote</th></tr></thead><tbody>'+A.fora.map(x=>'<tr><td>'+esc(label(x.p))+'</td><td class="sku">'+esc(x.p.sku||'sem SKU')+'</td><td class="num">'+x.t+'</td><td>'+esc(x.l.nome)+'</td></tr>').join('')+'</tbody></table>':'')+
+ (A.falta.length?'<h3>Selecionadas e não bipadas</h3><table class="stack"><thead><tr><th>Peça</th><th>SKU</th><th>Lote</th></tr></thead><tbody>'+A.falta.map(x=>'<tr><td>'+esc(label(x.p))+'</td><td class="sku">'+esc(x.p.sku||'sem SKU')+'</td><td>'+esc(x.l.nome)+'</td></tr>').join('')+'</tbody></table>':'')+
+ '<h3>Lotes incluídos</h3><table class="stack"><thead><tr><th>Lote</th><th>Situação</th><th class="num">Peças</th><th class="num">Sem avaria</th><th class="num">Com avaria</th><th>Criado</th></tr></thead><tbody>'+ls.map(l=>{const t=l.id===M.id?totals():(l.totais||{ok:0,av:0,un:0});return '<tr><td>'+esc(l.nome)+(l.rec&&l.rec.nf?' <span class="note">NF '+esc(l.rec.nf)+'</span>':'')+'</td><td><span class="tag t-'+esc(l.status||'aberta')+'">'+esc(STATUS[l.status]||'Aberto')+'</span></td><td class="num">'+(t.ok+t.av+t.un)+'</td><td class="num">'+t.ok+'</td><td class="num">'+t.av+'</td><td>'+esc(fmt(l.criado))+'</td></tr>'}).join('')+'</tbody></table>';
+ RM={nome:(ls.length===1?ls[0].nome:'Todos os lotes'),per,recRows,tot,ok,av,un,sk:rows.filter(r=>r.t>0).length,find,avRows,rows,unk,fora:A.fora,falta:A.falta,ls,hasExp};
+ RTXT='RELATÓRIO DE CONFERÊNCIA — '+(ls.length===1?ls[0].nome:'Todos os lotes')+(per?' ('+per+')':'')+'\n'+recRows.map(r=>r[0]+': '+r[1]).join('\n')+'\n\n'+find.map(f=>'• '+f).join('\n')+'\n\nPEÇAS COM AVARIA\n'+(avRows.length?avRows.map(r=>(r.p.sku||'sem SKU')+' | '+label(r.p)+' | '+r.av).join('\n'):'nenhuma')+'\n\nTODAS AS PEÇAS (SKU | Peça | Sem avaria | Com avaria | Total'+(hasExp?' | Esperado':'')+')\n'+rows.map(r=>(r.p.sku||'sem SKU')+' | '+label(r.p)+' | '+r.ok+' | '+r.av+' | '+r.t+(hasExp?' | '+(r.e??'-'):'')).join('\n')+(A.fora.length?'\n\nFORA DA PRÉ-SELEÇÃO\n'+A.fora.map(x=>(x.p.sku||'sem SKU')+' | '+label(x.p)+' | '+x.t).join('\n'):'')+(A.falta.length?'\n\nSELECIONADAS E NÃO BIPADAS\n'+A.falta.map(x=>(x.p.sku||'sem SKU')+' | '+label(x.p)).join('\n'):'')+(unk.length?'\n\nCÓDIGOS NÃO ENCONTRADOS\n'+unk.map(([c,v])=>c+' | '+(v.ok+v.av)).join('\n'):'')+'\n\nTOTAL: '+tot+' bipadas | '+ok+' sem avaria | '+av+' com avaria | '+un+' não encontradas';
+}
+$('btnRel').onclick=()=>{$('rSel').value='';renderRel();$('rel').classList.add('on');$('rClose').focus()};
+$('rSel').onchange=renderRel;
+$('rClose').onclick=()=>{$('rel').classList.remove('on');if(!locked())$('code').focus()};
+$('rCopy').onclick=async()=>{try{await navigator.clipboard.writeText(RTXT);$('rCopy').textContent='Copiado!'}catch(e){$('rCopy').textContent='Não foi possível copiar'}setTimeout(()=>$('rCopy').textContent='Copiar relatório',1800)};
+render();if(!locked())$('code').focus();
+
+/* início */
+boot();
+}
+</script>
+</body>
+</html>
