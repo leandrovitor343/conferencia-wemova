@@ -203,6 +203,10 @@ textarea{width:100%;min-height:140px;border-radius:10px;border:1px solid var(--l
  <div id="suA">
   <h2 style="margin:0">Preparar recebimento</h2>
   <p class="note" style="margin:4px 0 0">Antes de bipar: diga qual recebimento é e marque as peças que vêm nele. Os SKUs são os cadastrados no Bling.</p>
+  <div class="alert i" style="margin:12px 0 0"><b>Começar pela nota fiscal</b> <span class="note">(recomendado): a lista de peças, as quantidades e os custos vêm da nota.</span>
+   <div id="nfBtns" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button id="nfFotoB">Foto da nota (DANFE)</button><button id="nfXmlB">Arquivo XML da NF-e</button></div>
+   <input type="file" id="nfFoto" accept="image/*" multiple hidden><input type="file" id="nfXml" accept=".xml,text/xml,application/xml" hidden>
+   <div id="nfInfo"></div></div>
   <div class="fg">
    <div><label for="suId">Identificação do recebimento <span class="req">*</span></label><input id="suId" class="inp" placeholder="Ex.: Coleção verão – fornecedor X"></div>
    <div><label for="suForn">Fornecedor</label><input id="suForn" class="inp"></div>
@@ -214,6 +218,12 @@ textarea{width:100%;min-height:140px;border-radius:10px;border:1px solid var(--l
   <p class="note" style="margin:0">Quantidade é opcional: se preencher, a conferência compara o bipado com o esperado.</p>
   <div id="suList"></div>
   <div class="sufoot"><span id="suSum" class="note"></span><div style="display:flex;gap:8px"><button id="suCancel">Cancelar</button><button class="primary" id="suNext">Revisar</button></div></div>
+ </div>
+ <div id="suN" hidden>
+  <h2 style="margin:0">Confira a nota fiscal</h2>
+  <p class="note" style="margin:4px 0 0">Cada linha da nota precisa de um SKU do Bling. As linhas em destaque pedem atenção.</p>
+  <div id="nfRev"></div>
+  <div class="sufoot"><span class="note">Depois disso a conferência compara o bipado com a nota.</span><div style="display:flex;gap:8px"><button id="nfBack">Voltar</button><button class="primary" id="nfUse">Usar esta nota</button></div></div>
  </div>
  <div id="suB" hidden>
   <h2 style="margin:0">Confirme antes de iniciar</h2>
@@ -341,7 +351,7 @@ function op(o){if(o.t==='rekey'){(MYEV[o.lote]||[]).forEach(e=>{if(e.k===o.de)e.
 function undoLast(){const st=MYEV[M.id]||[];const e=st.pop();if(!e)return null;
  for(let i=OPS.length-1;i>=0;i--){const o=OPS[i];if(o.t==='bip'&&o.lote===M.id&&!o.sending){const j=o.ev.findIndex(x=>x.id===e.id);if(j>=0){o.ev.splice(j,1);if(!o.ev.length)OPS.splice(i,1);persistOps();recompute();return{r:e.r,m:e.m}}}}
  OPS.push({t:'undo',lote:M.id,ev:[e]});persistOps();recompute();kick();return{r:e.r,m:e.m}}
-function metaOf(){return{nome:M.nome,criado:M.criado,status:M.status,solicitadoEm:M.solicitadoEm||null,enviadoEm:M.enviadoEm||null,obsEnvio:M.obsEnvio||null,rec:M.rec||null,exp:S.exp||{}}}
+function metaOf(){return{nome:M.nome,criado:M.criado,status:M.status,solicitadoEm:M.solicitadoEm||null,enviadoEm:M.enviadoEm||null,obsEnvio:M.obsEnvio||null,rec:M.rec||null,exp:S.exp||{},nf:M.status==='aberta'&&M.nfPend!=null?M.nfPend:undefined}}
 function save(){S.t=Date.now();const o={t:'meta',lote:M.id,meta:metaOf(),at:S.t};const i=OPS.findIndex(x=>x.t==='meta'&&x.lote===M.id&&!x.sending);if(i>=0)OPS[i]=o;else OPS.push(o);persistOps();setCur();kick()}
 function setCur(){try{localStorage.setItem('conf-cur',M.id)}catch(e){}}
 function kick(){if(!TOKEN)return;if(busy){again=true;return}work()}
@@ -371,17 +381,17 @@ async function pull(){
  if(M.rec||LOTES.some(l=>l.id===M.id)){const d=await rpc('app_lote',{p_token:TOKEN,p_id:M.id});if(d&&!d.erro)applyLote(d)}
  ACKED=[];recompute();render()}
 function adoptMeta(m,at){M.nome=m.nome||M.nome;M.criado=m.criado||M.criado;M.status=m.status||'aberta';M.solicitadoEm=m.solicitadoEm||undefined;M.enviadoEm=m.enviadoEm||undefined;M.obsEnvio=m.obsEnvio||undefined;M.rec=m.rec||null;S.exp=m.exp||{};S.t=at}
-function applyLote(d){SRV={c:d.contagem||{}};S.sent=d.envio||{};SENDREQ=d.pedido_envio||{};
+function applyLote(d){SRV={c:d.contagem||{}};M.nf=d.nf||null;M.aut=d.autoriz||{};S.sent=d.envio||{};SENDREQ=d.pedido_envio||{};
  if(!OPS.some(o=>o.t==='meta'&&o.lote===M.id)&&(d.atualizado||0)>=(S.t||0))adoptMeta(d.meta||{},d.atualizado||0)}
 function toDoc(l){const m=l.meta||{},c=l.contagem||{};let ok=0,av=0,un=0;for(const[k,v]of Object.entries(c)){if(k.startsWith('u:'))un+=v.ok+v.av;else{ok+=v.ok;av+=v.av}}
- return{id:l.id,nome:m.nome||l.id,criado:m.criado||0,status:m.status||'aberta',solicitadoEm:m.solicitadoEm,enviadoEm:m.enviadoEm,obsEnvio:m.obsEnvio,rec:m.rec||null,atualizado:l.atualizado,state:JSON.stringify({c,exp:m.exp||{},sent:l.envio||{}}),totais:{ok,av,un},envio:l.envio||{},pedido:l.pedido_envio||{},meta:m,contagem:c}}
+ return{id:l.id,nome:m.nome||l.id,criado:m.criado||0,status:m.status||'aberta',solicitadoEm:m.solicitadoEm,enviadoEm:m.enviadoEm,obsEnvio:m.obsEnvio,rec:m.rec||null,atualizado:l.atualizado,state:JSON.stringify({c,exp:m.exp||{},sent:l.envio||{}}),totais:{ok,av,un},envio:l.envio||{},pedido:l.pedido_envio||{},meta:m,contagem:c,nf:l.nf||null,aut:l.autoriz||{}}}
 function applyInicio(d,force){if(d.papel&&d.papel!==PAPEL){PAPEL=d.papel;localStorage.setItem('conf-papel',PAPEL);whoLabel()}
  let catCh=false;if(d.catalogo&&d.catalogo.P&&(force||(d.catalogo.em||0)>CATINFO.em)){setCatalog(d.catalogo.P);CATINFO={em:d.catalogo.em||Date.now(),fonte:d.catalogo.fonte||'Bling'};catLabel();catCh=true}
  MAP=Object.assign({},d.vinculos||{});OPS.forEach(o=>{if(o.t==='vinc')MAP[o.raw]=o.pid});
  LOTES=(d.lotes||[]).map(toDoc);
- const me=LOTES.find(l=>l.id===M.id);if(me){SRV={c:me.contagem};S.sent=me.envio;SENDREQ=me.pedido;if(!OPS.some(o=>o.t==='meta'&&o.lote===M.id)&&(me.atualizado||0)>=(S.t||0))adoptMeta(me.meta,me.atualizado||0)}
+ const me=LOTES.find(l=>l.id===M.id);if(me){SRV={c:me.contagem};M.nf=me.nf;M.aut=me.aut;S.sent=me.envio;SENDREQ=me.pedido;if(!OPS.some(o=>o.t==='meta'&&o.lote===M.id)&&(me.atualizado||0)>=(S.t||0))adoptMeta(me.meta,me.atualizado||0)}
  if(catCh){recompute();reResolve()}}
-function openLote(doc){M={id:doc.id,nome:doc.nome,criado:doc.criado,status:doc.status||'aberta',solicitadoEm:doc.solicitadoEm,enviadoEm:doc.enviadoEm,obsEnvio:doc.obsEnvio,rec:doc.rec};
+function openLote(doc){M={id:doc.id,nome:doc.nome,criado:doc.criado,status:doc.status||'aberta',solicitadoEm:doc.solicitadoEm,enviadoEm:doc.enviadoEm,obsEnvio:doc.obsEnvio,rec:doc.rec,nf:doc.nf||null,aut:doc.aut||{}};
  S=blank();S.exp=(doc.meta&&doc.meta.exp)||{};S.t=doc.atualizado||0;S.sent=doc.envio||{};SENDREQ=doc.pedido||{};SRV={c:doc.contagem||{}};ACKED=[];recompute();setCur();
  $('expT').value='';$('expM').textContent='';
  $('last').className='last';$('last').innerHTML='<div class="q">'+(totals().ok+totals().av+totals().un)+'</div><div><div class="n">'+esc(M.nome)+'</div><div class="m">'+esc(STATUS[M.status])+'</div></div>';setMode('ok');render();kick()}
@@ -466,8 +476,11 @@ $('btnSend').onclick=()=>{if(locked())return;if(PAPEL!=='gestor'){needGestor('S�
  if(T.ok+T.av===0){ask('Lote vazio','<p>Bipe as peças antes de solicitar o envio.</p>',()=>{});$('dYes').style.display='none';return}
  if(T.un>0){ask('Há códigos não encontrados','<p>Este lote tem '+T.un+' peça(s) com código não encontrado no Bling. Vincule cada código a um produto (ou descarte) antes de solicitar o envio.</p>',()=>{});$('dYes').style.display='none';return}
  const its=items();const fo=foraList(),fa=faltaBipar();const wr=(fo.length?'<div class="alert w"><b>Fora da pré-seleção:</b> '+esc(fo.map(r=>label(r.p)+' ('+r.t+')').join(', '))+'</div>':'')+(fa.length?'<div class="alert w"><b>Selecionados e não bipados ('+fa.length+'):</b> '+esc(fa.map(label).join(', '))+'</div>':'');
- ask('Finalizar a contagem?',wr+'<p>Confira o que será lançado <b>quando você confirmar o envio</b>:</p><table class="sumt"><tr><td>Sem avaria → depósito <b>Geral</b></td><td class="num"><b>'+T.ok+'</b> peças</td></tr><tr><td>Com avaria → depósito <b>Avarias</b></td><td class="num"><b>'+T.av+'</b> peças</td></tr><tr><td>Produtos diferentes</td><td class="num">'+its.length+'</td></tr></table><p class="note">Ao confirmar, o lote é travado e fica “Aguardando envio ao Bling”. <b>Nada é lançado agora.</b> Depois o gestor escolhe os SKUs no painel “Subir ao Bling” e só lança depois de confirmar o resumo.</p>',()=>{M.status='solicitada';M.solicitadoEm=Date.now();save();render();
-  $('last').innerHTML='<div class="q">✓</div><div><div class="n">Contagem finalizada</div><div class="m">Agora marque os SKUs no painel “Subir ao Bling” logo abaixo.</div></div>'})};
+ const nf=nfOf(),dv=divs(),dk=Object.keys(dv);
+ const nfH=nf?(dk.length?'<div class="alert w"><b>'+dk.length+' SKU(s) não batem com a NF '+esc(nf.numero)+':</b><br>'+dk.map(id=>{const p=BYID.get(+id),d=dv[id];return esc(p?label(p)+' ('+(p.sku||'sem SKU')+')':id)+': bipado '+d.b+(d.n==null?', fora da nota':' × nota '+d.n)}).join('<br>')+'<br>Esses SKUs ficam travados e só sobem ao Bling se o gestor autorizar, um a um, com o motivo.</div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="nfAck" style="width:20px;height:20px"> Entendi as divergências com a nota.</label>':'<div class="alert i"><b>Tudo bate com a NF '+esc(nf.numero)+'.</b> Os custos da nota vão junto para o Bling.</div>'):'';
+ ask('Finalizar a contagem?',nfH+wr+'<p>Confira o que será lançado <b>quando você confirmar o envio</b>:</p><table class="sumt"><tr><td>Sem avaria → depósito <b>Geral</b></td><td class="num"><b>'+T.ok+'</b> peças</td></tr><tr><td>Com avaria → depósito <b>Avarias</b></td><td class="num"><b>'+T.av+'</b> peças</td></tr><tr><td>Produtos diferentes</td><td class="num">'+its.length+'</td></tr></table><p class="note">Ao confirmar, o lote é travado e fica “Aguardando envio ao Bling”. <b>Nada é lançado agora.</b> Depois o gestor escolhe os SKUs no painel “Subir ao Bling” e só lança depois de confirmar o resumo.</p>',()=>{M.status='solicitada';M.solicitadoEm=Date.now();save();render();
+  $('last').innerHTML='<div class="q">✓</div><div><div class="n">Contagem finalizada</div><div class="m">Agora marque os SKUs no painel “Subir ao Bling” logo abaixo.</div></div>'});
+ if(nf&&dk.length){const f0=$('dYes').onclick;$('dYes').onclick=()=>{if(!$('nfAck').checked){$('nfAck').parentElement.style.color='var(--av)';$('nfAck').focus();return}f0()}}};
 $('copy').onclick=async()=>{const T=totals(),its=items();const txt='Conferência — '+M.nome+' ('+STATUS[M.status]+')\nTotal: '+(T.ok+T.av+T.un)+' peças | sem avaria: '+T.ok+' | com avaria: '+T.av+' | não encontradas: '+T.un+'\n\nSKU;Produto;Sem avaria;Com avaria\n'+its.map(i=>(i.sku||'sem SKU')+';'+i.nome+';'+i.ok+';'+i.avaria).join('\n');
  try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copiado!'}catch(e){$('copy').textContent='Não foi possível copiar'}setTimeout(()=>$('copy').textContent='Copiar resumo',1800);if(!locked())$('code').focus()};
 
@@ -532,26 +545,67 @@ $('rPdf').onclick=exportPdf;$('rDoc').onclick=exportDocx;
 function partsOf(id){const c=S.c['p:'+id]||{ok:0,av:0};const s=(S.sent||{})[id]||{};return[['ok',c.ok],['av',c.av]].filter(x=>x[1]>0).map(([k,q])=>({k,q,s:s[k]||null}))}
 const pend=x=>!x.s||x.s.st==='erro';
 let SEL=new Set(),SENDING=false;
+/* nota fiscal do lote e divergências: o que não bate com a nota só sobe com autorização do gestor (o banco também confere) */
+function nfOf(){return M.nf||M.nfPend||null}
+const brl=v=>v==null||v===''||isNaN(v)?'—':'R$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+function bipTot(id){const c=S.c['p:'+id];return c?c.ok+c.av:0}
+function divs(){const nf=nfOf();if(!nf)return{};const it=nf.itens||{},o={};
+ sendIds().forEach(id=>{const n=it[id]?it[id].q:null,b=bipTot(id);if(n==null||n!==b)o[id]={b,n}});
+ Object.keys(it).forEach(k=>{const id=+k;if(bipTot(id)===0&&it[k].q>0)o[id]={b:0,n:it[k].q}});return o}
+function libOf(id,b){const a=(M.aut||{})[id];if(!a)return null;if(a.decisao==='nao_subir')return'nao_subir';if(a.decisao==='falta'&&b===0)return'falta';if(a.decisao==='subir'&&a.q===b)return'subir';return null}
+function blocked(id){const l=libOf(id,bipTot(id));if(l==='nao_subir')return'nao_subir';return divs()[id]&&!l?'div':null}
+function sentAny(id){const s=(S.sent||{})[id]||{};return['ok','av'].some(k=>s[k]&&['ok','verificar','enviando'].includes(s[k].st))}
 function sendIds(){return Object.keys(S.c).filter(k=>k.startsWith('p:')&&S.c[k].ok+S.c[k].av>0).map(k=>+k.slice(2)).filter(id=>BYID.get(id))}
-function openIds(){return sendIds().filter(id=>partsOf(id).some(pend))}
+function openIds(){return sendIds().filter(id=>partsOf(id).some(pend)&&!blocked(id))}
 function stTxt(x){if(!x)return'';const s=x.s;if(s&&s.st==='ok')return'<span class="d-ok">no Bling ✓ '+esc(fmt(s.em))+'</span>';
  if(s&&s.st==='verificar')return'<span class="d-pos">conferir no Bling</span>';
  if(s&&s.st==='enviando')return Date.now()-(s.em||0)>300000?'<span class="d-pos">conferir no Bling</span>':'<span class="d-pos">enviando…</span>';
  if(s&&s.st==='erro')return'<span class="d-neg">não entrou</span>';return'<span class="note">pendente</span>'}
+function autCell(id){const nf=nfOf();if(!nf)return'';const it=(nf.itens||{})[id],b=bipTot(id),d=divs()[id],a=(M.aut||{})[id],l=libOf(id,b),can=M.status==='solicitada'&&!sentAny(id);
+ let h=it?'<b>'+it.q+'</b>':'<span class="d-neg">fora da nota</span>';
+ if(d&&!l)h+='<div class="d-neg" style="font-size:13px">'+(b===0?'não bipada':'bipado '+b+(it?' × nota '+it.q:''))+'</div>'+(can?'<button data-aut="'+id+'" style="min-height:34px;margin-top:4px">Autorizar…</button>':'');
+ else if(d&&l)h+='<div class="note">'+(l==='subir'?'autorizado subir '+a.q:l==='falta'?'falta registrada':'autorizado não subir')+': '+esc(a.motivo||'')+'</div>'+(can?'<button data-autx="'+id+'" style="min-height:30px;font-size:13px">desfazer</button>':'');
+ else if(l==='nao_subir')h+='<div class="note">autorizado não subir: '+esc(a.motivo||'')+'</div>'+(can?'<button data-autx="'+id+'" style="min-height:30px;font-size:13px">desfazer</button>':'');
+ else if(it)h+='<div class="d-ok" style="font-size:13px">confere</div>';
+ return h}
+function custoOf(id){const nf=nfOf();if(!nf)return null;const it=(nf.itens||{})[id];if(it&&it.custo!=null)return it.custo;const a=(M.aut||{})[id];return a&&a.custo!=null?a.custo:null}
 function sendPanel(){if(M.status!=='solicitada'&&M.status!=='enviada')return'';const ids=sendIds();if(!ids.length)return'';
- const open=openIds();SEL.forEach(id=>{if(!open.includes(id))SEL.delete(id)});const can=M.status==='solicitada'&&!SENDING;
+ const nf=nfOf(),dv=divs();const open=openIds();SEL.forEach(id=>{if(!open.includes(id))SEL.delete(id)});const can=M.status==='solicitada'&&!SENDING;
  const all=open.length&&open.every(id=>SEL.has(id));
+ const falt=nf?Object.keys(nf.itens||{}).map(Number).filter(id=>bipTot(id)===0&&(nf.itens[id].q||0)>0):[];
+ const nDiv=Object.keys(dv).filter(id=>!libOf(+id,bipTot(+id))).length;
  return '<div class="unk sendp" style="background:var(--card);border-color:var(--line)"><div class="bar"><h2 style="margin:0">Subir ao Bling</h2>'+
  (can&&open.length?'<span style="display:flex;gap:8px;flex-wrap:wrap"><button data-selbtn="1">'+(all?'Desmarcar todos':'Marcar todos')+'</button><button data-upall="1">Subir tudo ('+open.length+')</button><button class="send" data-upsel="1"'+(SEL.size?'':' disabled')+'>Subir selecionados'+(SEL.size?' ('+SEL.size+')':'')+'</button></span>':'')+(SENDING?'<b>Enviando ao Bling…</b>':'')+'</div>'+
+ (nf?'<div class="alert i" style="margin-top:0"><b>Nota fiscal '+esc(nf.numero||'')+'</b>'+(nf.fornecedor?' · '+esc(nf.fornecedor):'')+'. O custo de cada SKU vai junto com a entrada no Bling, igual ao da nota.'+(nDiv?' <b>'+nDiv+' SKU(s) não batem com a nota</b> e ficam travados até o gestor autorizar (botão “Autorizar…”).':' Tudo o que foi bipado bate com a nota ou já foi autorizado.')+'</div>':'')+
  '<p class="note" style="margin-top:-4px">Marque um ou mais SKUs e clique em <b>Subir selecionados</b>. Antes de lançar aparece o resumo para o gestor confirmar. Entrada de estoque: sem avaria no depósito Geral; com avaria no depósito Avarias.</p>'+
- '<table class="stack"><thead><tr><th>'+(can&&open.length?'<input type="checkbox" data-selall="1" aria-label="Selecionar todos"'+(all?' checked':'')+' style="width:20px;height:20px">':'')+'</th><th>Peça</th><th>SKU</th><th class="num">→ Geral</th><th>Situação</th><th class="num">→ Avarias</th><th>Situação</th></tr></thead><tbody>'+
- ids.map(id=>{const p=BYID.get(id),ps=partsOf(id),ok=ps.find(x=>x.k==='ok'),av=ps.find(x=>x.k==='av');const pe=ps.some(pend);
-  return '<tr'+(SEL.has(id)?' style="background:rgba(6,38,63,.06)"':'')+'><td>'+(can&&pe?'<input type="checkbox" data-sel="'+id+'" aria-label="Selecionar '+esc(p.sku||'')+'"'+(SEL.has(id)?' checked':'')+' style="width:20px;height:20px">':'')+'</td><td>'+esc(label(p))+'</td><td class="sku">'+esc(p.sku||'sem SKU')+'</td><td class="num">'+(ok?ok.q:'—')+'</td><td>'+stTxt(ok)+(ok&&ok.s&&ok.s.msg?'<div class="note">'+esc(ok.s.msg)+'</div>':'')+'</td><td class="num '+(av?'avn':'')+'">'+(av?av.q:'—')+'</td><td>'+stTxt(av)+(av&&av.s&&av.s.msg?'<div class="note">'+esc(av.s.msg)+'</div>':'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
+ '<table class="stack"><thead><tr><th>'+(can&&open.length?'<input type="checkbox" data-selall="1" aria-label="Selecionar todos"'+(all?' checked':'')+' style="width:20px;height:20px">':'')+'</th><th>Peça</th><th>SKU</th>'+(nf?'<th class="num">Nota</th><th class="num">Custo</th>':'')+'<th class="num">→ Geral</th><th>Situação</th><th class="num">→ Avarias</th><th>Situação</th></tr></thead><tbody>'+
+ ids.map(id=>{const p=BYID.get(id),ps=partsOf(id),ok=ps.find(x=>x.k==='ok'),av=ps.find(x=>x.k==='av');const pe=ps.some(pend)&&!blocked(id);
+  return '<tr'+(SEL.has(id)?' style="background:rgba(6,38,63,.06)"':dv[id]&&!libOf(id,bipTot(id))?' style="background:rgba(200,60,40,.06)"':'')+'><td>'+(can&&pe?'<input type="checkbox" data-sel="'+id+'" aria-label="Selecionar '+esc(p.sku||'')+'"'+(SEL.has(id)?' checked':'')+' style="width:20px;height:20px">':'')+'</td><td>'+esc(label(p))+'</td><td class="sku">'+esc(p.sku||'sem SKU')+'</td>'+(nf?'<td class="num">'+autCell(id)+'</td><td class="num">'+brl(custoOf(id))+'</td>':'')+'<td class="num">'+(ok?ok.q:'—')+'</td><td>'+stTxt(ok)+(ok&&ok.s&&ok.s.msg?'<div class="note">'+esc(ok.s.msg)+'</div>':'')+'</td><td class="num '+(av?'avn':'')+'">'+(av?av.q:'—')+'</td><td>'+stTxt(av)+(av&&av.s&&av.s.msg?'<div class="note">'+esc(av.s.msg)+'</div>':'')+'</td></tr>'}).join('')+'</tbody></table>'+
+ (falt.length?'<h3 style="margin:14px 0 4px;font:700 16px \'Inter Tight\'">Na nota e não bipadas ('+falt.length+')</h3><p class="note" style="margin:0">Para fechar o lote, o gestor registra a falta de cada uma (e avisa o fornecedor).</p><table class="stack"><thead><tr><th>Peça</th><th>SKU</th><th class="num">Na nota</th><th class="num">Custo</th><th>Situação</th></tr></thead><tbody>'+
+  falt.map(id=>{const p=BYID.get(id),it=nf.itens[id],l=libOf(id,0),a=(M.aut||{})[id];return'<tr><td>'+esc(p?label(p):String(id))+'</td><td class="sku">'+esc(p?p.sku||'sem SKU':(it.cod||''))+'</td><td class="num">'+it.q+'</td><td class="num">'+brl(it.custo)+'</td><td>'+(l==='falta'?'<span class="note">falta registrada: '+esc(a.motivo||'')+'</span>'+(M.status==='solicitada'?' <button data-autx="'+id+'" style="min-height:30px;font-size:13px">desfazer</button>':''):M.status==='solicitada'?'<button data-aut="'+id+'" style="min-height:34px">Registrar falta…</button>':'')+'</td></tr>'}).join('')+'</tbody></table>':'')+'</div>'}
+function autorizar(id){if(PAPEL!=='gestor'){needGestor('Só o gestor autoriza o que não bate com a nota.',()=>autorizar(id));return}
+ const nf=nfOf();if(!nf)return;const p=BYID.get(id),b=bipTot(id),it=(nf.itens||{})[id];
+ const op=(v,t,ck)=>'<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="radio" name="autD" value="'+v+'"'+(ck?' checked':'')+' style="width:20px;height:20px;margin-top:2px"><span>'+t+'</span></label>';
+ ask(b===0?'Registrar falta':'Autorizar divergência','<table class="sumt"><tr><td>Peça</td><td><b>'+esc(p?label(p):String(id))+'</b> <span class="sku">'+esc(p?p.sku||'':'')+'</span></td></tr><tr><td>Na nota</td><td class="num">'+(it?'<b>'+it.q+'</b> · custo '+brl(it.custo):'<b>não está na nota</b>')+'</td></tr><tr><td>Bipado</td><td class="num"><b>'+b+'</b></td></tr></table>'+
+  (b===0?op('falta','A peça não veio: registrar a falta (nada sobe deste SKU)',true):op('subir','Subir as <b>'+b+'</b> peças bipadas'+(it?' com o custo da nota ('+brl(it.custo)+')':''),true)+op('nao_subir','Não subir este SKU',false)+
+   (it?'':'<div id="autCw"><label for="autC">Custo unitário para o Bling (opcional, não está na nota)</label><input id="autC" class="inp" inputmode="decimal" placeholder="Ex.: 32,50" style="width:100%"></div>'))+
+  '<label for="autM" style="display:block;margin-top:8px">Motivo <span class="req">*</span></label><input id="autM" class="inp" style="width:100%" maxlength="300" placeholder="Ex.: veio 1 peça a mais, fornecedor avisado"><p id="autE" class="note"></p>',()=>{},'autM');
+ $('dYes').textContent='Autorizar';
+ $('dYes').onclick=async()=>{const d=(document.querySelector('input[name="autD"]:checked')||{}).value,m=$('autM').value.trim();
+  if(m.length<3){$('autE').textContent='Escreva o motivo (pelo menos 3 letras).';$('autM').focus();return}
+  let c=null;const ci=$('autC');if(ci&&d==='subir'&&ci.value.trim()){c=Number(ci.value.trim().replace(/\./g,'').replace(',','.'));if(!(c>=0)){$('autE').textContent='Custo inválido.';ci.focus();return}}
+  $('dYes').disabled=true;let r;try{r=await rpc('app_autorizar',{p_token:TOKEN,p_lote:M.id,p_pid:id,p_decisao:d,p_motivo:m,p_custo:c})}catch(e){$('dYes').disabled=false;if(e.code!=='sessao')$('autE').textContent='Sem conexão agora. Tente de novo.';return}
+  $('dYes').disabled=false;if(r&&r.erro){$('autE').textContent=r.erro==='ja_enviado'?'Este SKU já foi enviado ao Bling.':r.erro==='status_invalido'?'O lote precisa estar finalizado.':r.erro==='so_gestor'?'Só o gestor autoriza.':'Não deu: '+r.erro;return}
+  $('dlg').classList.remove('on');lastFull=0;try{await pull()}catch(e){}render();if(r&&r.fechado)aviso('Tudo deste lote está resolvido. O lote foi marcado como enviado.')}}
+async function desautorizar(id){if(PAPEL!=='gestor'){needGestor('Só o gestor mexe em autorizações.',()=>desautorizar(id));return}
+ try{const r=await rpc('app_autorizar',{p_token:TOKEN,p_lote:M.id,p_pid:id,p_decisao:'limpar',p_motivo:''});if(r&&r.erro){aviso('Não deu para desfazer: '+r.erro);return}}catch(e){if(e.code!=='sessao')aviso('Sem conexão agora.');return}
+ lastFull=0;try{await pull()}catch(e){}render()}
 function subir(ids){if(PAPEL!=='gestor'){needGestor('Só o gestor sobe ao Bling.',()=>subir(ids));return}
- const todo=ids.map(id=>({id,ps:partsOf(id).filter(pend)})).filter(t=>t.ps.length);if(!todo.length)return;
- const sum=k=>todo.reduce((a,t)=>a+t.ps.filter(x=>x.k===k).reduce((b,x)=>b+x.q,0),0),tOk=sum('ok'),tAv=sum('av');
- ask('Subir ao Bling agora?','<table class="sumt"><tr><td>Lote</td><td><b>'+esc(M.nome)+'</b></td></tr><tr><td>Operação</td><td>Entrada de estoque</td></tr><tr><td>Sem avaria → <b>Geral</b></td><td class="num"><b>'+tOk+'</b> peças</td></tr>'+(tAv?'<tr><td>Com avaria → <b>Avarias</b></td><td class="num"><b>'+tAv+'</b> peças</td></tr>':'')+'<tr><td>SKUs</td><td class="num">'+todo.length+'</td></tr></table>'+
-  '<table class="stack"><thead><tr><th>Peça</th><th>SKU</th><th class="num">Geral</th><th class="num">Avarias</th></tr></thead><tbody>'+todo.map(t=>{const p=BYID.get(t.id),o=t.ps.find(x=>x.k==='ok'),a=t.ps.find(x=>x.k==='av');return'<tr><td>'+esc(label(p))+'</td><td class="sku">'+esc(p.sku||'sem SKU')+'</td><td class="num">'+(o?o.q:'—')+'</td><td class="num">'+(a?a.q:'—')+'</td></tr>'}).join('')+'</tbody></table>'+
+ const todo=ids.filter(id=>!blocked(id)).map(id=>({id,ps:partsOf(id).filter(pend)})).filter(t=>t.ps.length);if(!todo.length)return;
+ const nf=nfOf();const sum=k=>todo.reduce((a,t)=>a+t.ps.filter(x=>x.k===k).reduce((b,x)=>b+x.q,0),0),tOk=sum('ok'),tAv=sum('av');
+ const val=nf?todo.reduce((a,t)=>{const c=custoOf(t.id);return c==null?a:a+c*t.ps.reduce((b,x)=>b+x.q,0)},0):0;
+ ask('Subir ao Bling agora?','<table class="sumt"><tr><td>Lote</td><td><b>'+esc(M.nome)+'</b></td></tr>'+(nf?'<tr><td>Nota fiscal</td><td><b>'+esc(nf.numero||'')+'</b> '+esc(nf.fornecedor||'')+'</td></tr>':'')+'<tr><td>Operação</td><td>Entrada de estoque</td></tr><tr><td>Sem avaria → <b>Geral</b></td><td class="num"><b>'+tOk+'</b> peças</td></tr>'+(tAv?'<tr><td>Com avaria → <b>Avarias</b></td><td class="num"><b>'+tAv+'</b> peças</td></tr>':'')+'<tr><td>SKUs</td><td class="num">'+todo.length+'</td></tr>'+(nf?'<tr><td>Valor pelo custo da nota</td><td class="num"><b>'+brl(val)+'</b></td></tr>':'')+'</table>'+
+  '<table class="stack"><thead><tr><th>Peça</th><th>SKU</th><th class="num">Geral</th><th class="num">Avarias</th>'+(nf?'<th class="num">Custo</th>':'')+'</tr></thead><tbody>'+todo.map(t=>{const p=BYID.get(t.id),o=t.ps.find(x=>x.k==='ok'),a=t.ps.find(x=>x.k==='av');return'<tr><td>'+esc(label(p))+((M.aut||{})[t.id]?'<div class="note">autorizado: '+esc(M.aut[t.id].motivo||'')+'</div>':'')+'</td><td class="sku">'+esc(p.sku||'sem SKU')+'</td><td class="num">'+(o?o.q:'—')+'</td><td class="num">'+(a?a.q:'—')+'</td>'+(nf?'<td class="num">'+brl(custoOf(t.id))+'</td>':'')+'</tr>'}).join('')+'</tbody></table>'+
   '<div class="alert w"><b>Ao confirmar, a entrada é lançada no Bling na hora.</b> Para desfazer, só lançando uma saída no próprio Bling.</div>',
   ()=>enviarBling(todo));$('dYes').textContent='Subir agora ao Bling'}
 async function enviarBling(todo){if(SENDING)return;SENDING=true;render();let r=null,fail='';
@@ -559,16 +613,18 @@ async function enviarBling(todo){if(SENDING)return;SENDING=true;render();let r=n
  SENDING=false;SEL.clear();lastFull=0;try{await pull()}catch(e){}render();
  if(fail){aviso('A conexão caiu durante o envio. Recarregue a página e veja a situação de cada SKU: o que ficar “conferir no Bling” precisa ser olhado no Bling antes de subir de novo.');return}
  if(r.erro){aviso(r.erro==='so_gestor'?'Só o gestor sobe ao Bling.':r.erro==='status_invalido'?'Finalize a contagem antes de subir ao Bling.':r.erro==='nao_conectado'||r.erro==='reconectar'?'O acesso ao Bling precisa ser conectado de novo: clique em “Atualizar SKUs do Bling” e depois em “Conectar o Bling”.':'Não deu para subir agora: '+(r.msg||r.erro)+'.');return}
- const res=r.res||[],ok=res.filter(x=>x.st==='ok'),bad=res.filter(x=>x.st!=='ok');
+ const res=r.res||[],ok=res.filter(x=>x.st==='ok'),bad=res.filter(x=>x.st!=='ok'),bl=r.bloqueados||[];
  const nm=x=>{const p=BYID.get(+x.pid);return(p?label(p)+' ('+(p.sku||'sem SKU')+')':x.pid)+(x.k==='av'?' · com avaria':'')};
  ask('Resultado do envio ao Bling',(ok.length?'<p><b>'+ok.reduce((a,x)=>a+x.q,0)+' peças entraram no Bling</b> ('+ok.length+' lançamento(s)).</p>':'')+
   (bad.length?'<div class="alert w"><b>'+bad.length+' não entraram:</b><br>'+bad.map(x=>esc(nm(x))+': '+esc(x.msg||x.st)).join('<br>')+'</div>':'')+
-  (!res.length?'<p>Nada foi lançado: os SKUs escolhidos já estavam enviados ou em envio.</p>':'')+(r.fechado?'<div class="alert i">Tudo deste lote está no Bling. O lote foi marcado como enviado.</div>':''),()=>{});
+  (bl.length?'<div class="alert w"><b>'+bl.length+' travado(s) pela nota fiscal</b> (não foram lançados):<br>'+bl.map(x=>esc(nm(x))+': '+(x.motivo==='nao_subir'?'autorizado não subir':'bipado '+x.bipado+(x.nota==null?', fora da nota':' × nota '+x.nota)+'; precisa de autorização')).join('<br>')+'</div>':'')+
+  (!res.length&&!bl.length?'<p>Nada foi lançado: os SKUs escolhidos já estavam enviados ou em envio.</p>':'')+(r.fechado?'<div class="alert i">Tudo deste lote está resolvido. O lote foi marcado como enviado.</div>':''),()=>{});
  $('dYes').style.display='none';$('dNo').textContent='Fechar'}
 document.addEventListener('change',e=>{const c=e.target;if(!c.matches||M.status!=='solicitada')return;
  if(c.matches('[data-sel]')){const id=+c.dataset.sel;c.checked?SEL.add(id):SEL.delete(id);render()}
  else if(c.matches('[data-selall]')){const o=openIds();if(c.checked)o.forEach(id=>SEL.add(id));else SEL.clear();render()}});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-upall],[data-upsel],[data-selbtn]');if(!b||M.status!=='solicitada'||SENDING)return;
+document.addEventListener('click',e=>{const a=e.target.closest('[data-aut],[data-autx]');if(a&&M.status==='solicitada'&&!SENDING){if(a.dataset.aut)autorizar(+a.dataset.aut);else desautorizar(+a.dataset.autx);return}
+ const b=e.target.closest('[data-upall],[data-upsel],[data-selbtn]');if(!b||M.status!=='solicitada'||SENDING)return;
  if(b.dataset.selbtn){const o=openIds();if(o.every(id=>SEL.has(id)))SEL.clear();else o.forEach(id=>SEL.add(id));render();return}
  subir(b.dataset.upall?openIds():[...SEL])});
 
@@ -623,7 +679,8 @@ let SU={mode:'new',sel:new Map()};
 function openSetup(m){SU.mode=m;const r=m==='cur'&&M.rec?M.rec:null;SU.sel=new Map();
  if(r){r.sel.forEach(id=>SU.sel.set(id,S.exp[id]!=null?String(S.exp[id]):''))}else if(m==='cur'){Object.keys(S.exp).forEach(id=>SU.sel.set(+id,String(S.exp[id])))}
  $('suId').value=r?r.ident:'';$('suForn').value=r?r.forn||'':'';$('suNf').value=r?r.nf||'':'';$('suObs').value=r?r.obs||'':'';$('suQ').value='';
- $('suA').hidden=false;$('suB').hidden=true;renderSu();$('setup').classList.add('on');$('suId').focus()}
+ NFR=null;SU.nf=m==='cur'?(M.nfPend||M.nf||null):null;SU.nfTirar=false;nfBanner();
+ $('suA').hidden=false;$('suB').hidden=true;$('suN').hidden=true;renderSu();$('setup').classList.add('on');$('suId').focus()}
 function suVisible(){const q=norm($('suQ').value).split(/\s+/).filter(Boolean);return CAT.filter(p=>q.every(w=>norm(label(p)+' '+p.sku).includes(w)))}
 function suSum(){let n=0,qt=0;const fams=new Set();SU.sel.forEach((v,id)=>{n++;fams.add(BYID.get(id).nm);const x=parseInt(v,10);if(!isNaN(x))qt+=x});$('suSum').textContent=n?n+' variação(ões) de '+fams.size+' produto(s)'+(qt?' · '+qt+' peças esperadas':''):'Nenhuma peça marcada ainda'}
 function renderSu(){const vis=new Set(suVisible().map(p=>p.id));
@@ -645,7 +702,7 @@ $('suNext').onclick=()=>{const id=$('suId').value.trim();
  const groups={};SU.sel.forEach((v,pid)=>{const p=BYID.get(pid);(groups[p.nm]=groups[p.nm]||[]).push([p,v]);const x=parseInt(v,10);if(!isNaN(x))qt+=x});
  const semSku=[...SU.sel.keys()].map(i=>BYID.get(i)).filter(p=>!p.sku);
  const f=(l,v)=>v?'<tr><td>'+l+'</td><td>'+esc(v)+'</td></tr>':'';
- $('suRev').innerHTML='<table class="sumt"><tr><td>Recebimento</td><td><b>'+esc(id)+'</b></td></tr>'+f('Fornecedor',$('suForn').value.trim())+f('NF / pedido',$('suNf').value.trim())+f('Observações',$('suObs').value.trim())+'<tr><td>Data e hora de início</td><td><b>'+esc(new Date(ini).toLocaleString('pt-BR'))+'</b></td></tr><tr><td>Peças selecionadas</td><td>'+SU.sel.size+' variação(ões)'+(qt?' · '+qt+' peças esperadas':'')+'</td></tr></table>'+
+ $('suRev').innerHTML='<table class="sumt"><tr><td>Recebimento</td><td><b>'+esc(id)+'</b></td></tr>'+f('Fornecedor',$('suForn').value.trim())+f('NF / pedido',$('suNf').value.trim())+f('Observações',$('suObs').value.trim())+(SU.nf?'<tr><td>Nota fiscal</td><td><b>NF '+esc(SU.nf.numero)+'</b> · '+Object.keys(SU.nf.itens).length+' SKUs · custos da nota vão junto para o Bling</td></tr>':'')+'<tr><td>Data e hora de início</td><td><b>'+esc(new Date(ini).toLocaleString('pt-BR'))+'</b></td></tr><tr><td>Peças selecionadas</td><td>'+SU.sel.size+' variação(ões)'+(qt?' · '+qt+' peças esperadas':'')+'</td></tr></table>'+
   (semSku.length?'<div class="alert w"><b>'+semSku.length+' variação(ões) sem SKU no Bling:</b> '+esc(semSku.map(label).join(', '))+'. Na hora de bipar, vincule o código da etiqueta a essas peças.</div>':'')+
   '<table class="stack"><thead><tr><th>Peça</th><th>Variação</th><th>SKU no Bling</th><th class="num">Esperado</th></tr></thead><tbody>'+Object.entries(groups).map(([nm,arr])=>arr.map(([p,v])=>'<tr><td>'+esc(nm)+'</td><td>'+esc(p.cor+' '+p.tam)+'</td><td class="sku">'+esc(p.sku||'sem SKU')+'</td><td class="num">'+(v!==''&&!isNaN(parseInt(v,10))?parseInt(v,10):'—')+'</td></tr>').join('')).join('')+'</tbody></table>'+
   (SU.mode==='new'?'<p class="note">O recebimento atual continua salvo em “Lotes salvos”.</p>':'');
@@ -654,9 +711,62 @@ $('suBack').onclick=()=>{$('suB').hidden=true;$('suA').hidden=false};
 $('suGo').onclick=async()=>{const now=Date.now();const exp={};SU.sel.forEach((v,id)=>{const x=parseInt(v,10);if(!isNaN(x))exp[id]=x});
  const rec={ident:$('suId').value.trim(),forn:$('suForn').value.trim(),nf:$('suNf').value.trim(),obs:$('suObs').value.trim(),sel:[...SU.sel.keys()],iniciadoEm:SU.mode==='cur'&&M.rec?M.rec.iniciadoEm:now,confirmadoEm:now};
  if(SU.mode==='new'){novoLocal()}else if(!M.rec&&!S.t){M.criado=now}
- M.rec=rec;M.nome=rec.ident;S.exp=exp;$('expT').value='';$('expM').textContent='';
+ M.rec=rec;M.nome=rec.ident;S.exp=exp;if(SU.nf)M.nfPend=SU.nf;else if(SU.nfTirar){M.nfPend=false;M.nf=null}$('expT').value='';$('expM').textContent='';
  $('setup').classList.remove('on');$('last').className='last';$('last').innerHTML='<div class="q">'+(totals().ok+totals().av+totals().un)+'</div><div><div class="n">'+esc(M.nome)+'</div><div class="m">Recebimento confirmado em '+esc(new Date(now).toLocaleString('pt-BR'))+' · '+rec.sel.length+' variações selecionadas. Pode bipar.</div></div>';
  setMode('ok');save();render();$('code').focus()};
+/* começar pela nota fiscal: foto da DANFE (lida por IA no servidor) ou XML; o gestor confere a leitura e o casamento com os SKUs */
+let NFR=null;
+function nfMsg(h){$('nfInfo').innerHTML=h}
+function nfBanner(){const n=SU.nf;if(!n){nfMsg('');$('nfBtns').hidden=false;return}$('nfBtns').hidden=true;
+ const its=Object.values(n.itens),q=its.reduce((a,i)=>a+i.q,0),v=its.reduce((a,i)=>a+i.q*(i.custo||0),0);
+ nfMsg('<div style="margin-top:8px"><b>NF '+esc(n.numero)+'</b>'+(n.serie?' série '+esc(n.serie):'')+' · '+esc(n.fornecedor||'')+' · '+its.length+' SKUs · <b>'+q+'</b> peças · '+brl(v)+'<br><span class="note">As peças e quantidades abaixo vieram da nota. O custo de cada SKU vai junto para o Bling. O que não bater com a nota na bipagem vai pedir autorização do gestor.</span> <button id="nfTirar" style="min-height:34px">Tirar a nota</button></div>');
+ $('nfTirar').onclick=()=>{SU.nf=null;SU.nfTirar=true;nfBanner()}}
+function imgB64(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const mx=2200,s=Math.min(1,mx/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok({t:'image/jpeg',d:c.toDataURL('image/jpeg',.88).split(',')[1]})};im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('img'))};im.src=u})}
+function lerXml(txt){const x=new DOMParser().parseFromString(txt,'application/xml');const g=(el,n)=>{const e=el&&el.getElementsByTagNameNS('*',n)[0];return e?e.textContent.trim():''};
+ if(x.getElementsByTagNameNS('*','infCte').length)throw new Error('cte');const inf=x.getElementsByTagNameNS('*','infNFe')[0];if(!inf)throw new Error('naonfe');
+ const ide=inf.getElementsByTagNameNS('*','ide')[0],emit=inf.getElementsByTagNameNS('*','emit')[0];
+ const itens=[...inf.getElementsByTagNameNS('*','det')].map(d=>{const p=d.getElementsByTagNameNS('*','prod')[0];return{codigo:g(p,'cProd'),ean:/^\d{8,14}$/.test(g(p,'cEAN'))?g(p,'cEAN'):'',descricao:g(p,'xProd'),quantidade:Number(g(p,'qCom')),valor_unitario:Number(g(p,'vUnCom')),valor_total:Number(g(p,'vProd'))}});
+ return{numero:g(ide,'nNF'),serie:g(ide,'serie'),chave:(inf.getAttribute('Id')||'').replace(/\D/g,''),emissao:(g(ide,'dhEmi')||g(ide,'dEmi')).slice(0,10),fornecedor:g(emit,'xNome'),cnpj:g(emit,'CNPJ')||g(emit,'CPF'),total_pecas:null,itens}}
+async function nfResp(r){if(r.erro){nfMsg('<p class="d-neg" style="margin:8px 0 0">'+(r.erro==='sem_ia'?'A leitura de foto ainda não está ligada: falta o gestor colar a chave da IA (ANTHROPIC_API_KEY) no Supabase. Enquanto isso, use o arquivo XML da nota ou mande a foto no chat do Claude.':r.erro==='imagem_invalida'?'Formato de imagem não aceito. Use JPG ou PNG.':'Não deu para ler a nota: '+esc(r.msg||r.erro)+'. Tente outra foto (bem iluminada, a folha inteira, sem cortes) ou use o XML.')+'</p>');return}
+ NFR=r.nf;NFR.itens.forEach(i=>{i.pid0=i.pid});nfMsg('');showNfRev()}
+$('nfFotoB').onclick=()=>$('nfFoto').click();$('nfXmlB').onclick=()=>$('nfXml').click();
+$('nfFoto').onchange=async e=>{const fs=[...e.target.files].slice(0,4);e.target.value='';if(!fs.length)return;
+ nfMsg('<p style="margin:8px 0 0"><b>Lendo a nota…</b> <span class="note">pode levar até 1 minuto ('+fs.length+' foto'+(fs.length>1?'s':'')+').</span></p>');
+ try{const imgs=await Promise.all(fs.map(imgB64));await nfResp(await fnCall({acao:'ler_nf',imagens:imgs}))}catch(err){if(err&&err.code==='sessao')return;nfMsg('<p class="d-neg" style="margin:8px 0 0">'+(err&&err.code==='rede'?'Sem conexão agora. Tente de novo.':'Não consegui abrir a foto. Tente outra.')+'</p>')}};
+$('nfXml').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let nf;
+ try{nf=lerXml(await f.text())}catch(err){nfMsg('<p class="d-neg" style="margin:8px 0 0">'+(err.message==='cte'?'Este XML é de um CT-e (frete), não da nota das peças. Use o XML da NF-e.':'Este arquivo não é o XML de uma NF-e.')+'</p>');return}
+ if(!nf.itens.length){nfMsg('<p class="d-neg" style="margin:8px 0 0">O XML não tem itens.</p>');return}
+ nfMsg('<p style="margin:8px 0 0"><b>Casando os itens da nota com os SKUs…</b></p>');
+ try{await nfResp(await fnCall({acao:'casar_nf',nf}))}catch(err){if(err&&err.code!=='sessao')nfMsg('<p class="d-neg" style="margin:8px 0 0">Sem conexão agora. Tente de novo.</p>')}};
+function skuOpts(sel){return'<option value="">— escolha o SKU —</option>'+P.map(([nm,vs])=>'<optgroup label="'+esc(nm)+'">'+vs.map(v=>'<option value="'+v[0]+'"'+(v[0]===sel?' selected':'')+'>'+esc(nm+' · '+v[2]+' '+v[3]+(v[1]?' · '+v[1]:''))+'</option>').join('')+'</optgroup>').join('')}
+function nfRowFlag(i){if(!i.pid)return'<span class="d-neg">escolha o SKU</span>';if(i.origem==='mapa')return'<span class="d-ok">como da última vez</span>';if(i.origem==='codigo')return'<span class="d-ok">código igual ao SKU</span>';if(i.origem==='manual')return'<span class="note">escolhido por você</span>';
+ return i.confianca==='alta'?'<span class="note">sugestão da IA</span>':'<span class="d-pos">sugestão da IA ('+(i.confianca==='media'?'confira':'palpite')+')</span>'}
+function showNfRev(){const n=NFR,foto=/foto/.test(n.fonte||'');const fix=foto?'':' readonly';
+ const soma=n.itens.reduce((a,i)=>a+(Number(i.q)||0),0),val=n.itens.reduce((a,i)=>a+(Number(i.q)||0)*(Number(i.vu)||0),0);
+ $('nfRev').innerHTML='<table class="sumt"><tr><td>Nota fiscal</td><td><b>'+esc(n.numero||'?')+'</b>'+(n.serie?' série '+esc(n.serie):'')+(n.emissao?' · emitida em '+esc(n.emissao.split('-').reverse().join('/')):'')+'</td></tr><tr><td>Fornecedor</td><td>'+esc(n.fornecedor||'?')+(n.cnpj?' · CNPJ '+esc(n.cnpj):'')+'</td></tr><tr><td>Chave de acesso</td><td class="sku" style="word-break:break-all">'+esc(n.chave||'não lida')+' '+(n.chave_ok===true?'<span class="d-ok">✓ válida</span>':n.chave_ok===false?'<span class="d-neg">✗ não confere</span>':'')+'</td></tr><tr><td>Peças</td><td><b>'+soma+'</b>'+(n.total_pecas!=null&&n.total_pecas!==''?' (total impresso na nota: '+esc(n.total_pecas)+')':'')+' · '+brl(val)+'</td></tr><tr><td>Lida de</td><td>'+esc(n.fonte||'')+'</td></tr></table>'+
+  (n.avisos.length?'<div class="alert w"><b>Confira:</b><br>'+n.avisos.map(esc).join('<br>')+'</div>':'')+
+  (foto?'<div class="alert i">Leitura feita por IA a partir da foto. <b>Compare cada linha com a nota em papel</b>; se algum número estiver errado, corrija aqui.</div>':'')+
+  '<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Código</th><th>Descrição na nota</th><th class="num">Qtd</th><th class="num">Unitário</th><th class="num">Total</th><th>SKU no Bling</th></tr></thead><tbody>'+
+  n.itens.map((i,k)=>'<tr data-nfr="'+k+'"'+(!i.pid||i.alerta||(i.origem==='ia'&&i.confianca!=='alta')?' style="background:rgba(241,178,106,.15)"':'')+'><td>'+(k+1)+'</td><td class="sku">'+esc(i.codigo)+'</td><td>'+esc(i.descricao)+(i.alerta?'<div class="d-neg" style="font-size:13px">'+esc(i.alerta)+'</div>':'')+'</td><td class="num"><input class="qty" data-nq="'+k+'" inputmode="decimal" value="'+esc(i.q)+'"'+fix+' style="width:64px"></td><td class="num"><input class="qty" data-nv="'+k+'" inputmode="decimal" value="'+esc(String(i.vu).replace('.',','))+'"'+fix+' style="width:84px"></td><td class="num">'+brl(i.vt)+'</td><td><select data-np="'+k+'" style="max-width:300px">'+skuOpts(i.pid)+'</select><div style="font-size:13px">'+nfRowFlag(i)+'</div></td></tr>').join('')+'</tbody></table></div>'+
+  (foto?'<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="nfOk" style="width:20px;height:20px"> Comparei a leitura com a nota em papel e está certa.</label>':'')+'<p id="nfE" class="note"></p>';
+ $('suA').hidden=true;$('suB').hidden=true;$('suN').hidden=false}
+$('nfRev').addEventListener('change',e=>{const t=e.target;if(t.dataset.np!=null){const i=NFR.itens[+t.dataset.np];i.pid=t.value?+t.value:null;i.origem=i.pid?'manual':null;showNfRev()}
+ else if(t.dataset.nq!=null){NFR.itens[+t.dataset.nq].q=Number(t.value.replace(',','.'))||0;showNfRev()}
+ else if(t.dataset.nv!=null){NFR.itens[+t.dataset.nv].vu=Number(t.value.replace(/\./g,'').replace(',','.'))||0;showNfRev()}});
+$('nfBack').onclick=()=>{NFR=null;$('suN').hidden=true;$('suA').hidden=false};
+$('nfUse').onclick=()=>{const n=NFR,E=$('nfE');
+ if(n.itens.some(i=>!i.pid)){E.innerHTML='<span class="d-neg">Escolha o SKU de todas as linhas.</span>';return}
+ if(n.itens.some(i=>!(i.q>0)||i.q%1)){E.innerHTML='<span class="d-neg">Toda linha precisa de quantidade inteira maior que zero.</span>';return}
+ if($('nfOk')&&!$('nfOk').checked){E.innerHTML='<span class="d-neg">Marque que comparou a leitura com a nota em papel.</span>';return}
+ const it={};n.itens.forEach(i=>{const o=it[i.pid]||(it[i.pid]={q:0,v:0,cod:[],desc:[]});o.q+=i.q;o.v+=i.q*i.vu;if(i.codigo&&!o.cod.includes(i.codigo))o.cod.push(i.codigo);o.desc.push(i.descricao)});
+ const itens={};Object.entries(it).forEach(([pid,o])=>{itens[pid]={q:o.q,custo:Math.round(o.v/o.q*100)/100,cod:o.cod.join(', '),desc:o.desc.join(' | ').slice(0,200)}});
+ SU.nf={numero:n.numero,serie:n.serie,chave:n.chave,chave_ok:n.chave_ok,emissao:n.emissao,fornecedor:n.fornecedor,cnpj:n.cnpj,total_pecas:n.total_pecas,fonte:n.fonte,itens};SU.nfTirar=false;
+ const pares={};n.itens.forEach(i=>{if(i.chave&&i.pid&&(i.origem!=='mapa'||i.pid!==i.pid0))pares[i.chave]=i.pid});
+ if(n.cnpj&&Object.keys(pares).length)rpc('app_salvar_mapa',{p_token:TOKEN,p_cnpj:n.cnpj,p_pares:pares}).catch(()=>{});
+ SU.sel=new Map();Object.entries(itens).forEach(([pid,o])=>SU.sel.set(+pid,String(o.q)));
+ const forn=(n.fornecedor||'').split(/\s+/).slice(0,3).join(' ');
+ if(!$('suId').value.trim())$('suId').value='NF '+n.numero+(forn?' · '+forn:'');$('suForn').value=n.fornecedor||'';$('suNf').value=n.numero+(n.serie?' série '+n.serie:'');
+ NFR=null;$('suN').hidden=true;$('suA').hidden=false;nfBanner();renderSu()};
 /* relatório */
 function agg(ls){const c={},exp={},fora=[],falta=[];ls.forEach(l=>{let st;try{st=l.id===M.id?S:JSON.parse(l.state||'{}')}catch(e){st={}}
  for(const[k,v]of Object.entries(st.c||{})){const x=c[k]||(c[k]={ok:0,av:0});x.ok+=v.ok||0;x.av+=v.av||0}
