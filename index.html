@@ -72,6 +72,7 @@ td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-n
 .d-pos{color:var(--warn);font-weight:600}.d-neg{color:var(--av);font-weight:600}.d-ok{color:#2f9a5a;font-weight:600}
 .adj{display:inline-flex;gap:4px}.adj button{min-height:36px;min-width:36px;padding:0 8px}
 .locked .adj,.locked .unk select,.locked .unk button{display:none}
+.locked .unk.sendp button{display:revert}.sendp input[type=checkbox]{accent-color:#06263f;cursor:pointer}
 .avn{color:var(--av);font-weight:700}
 .empty{padding:28px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:12px}
 .unk{background:light-dark(#fff7e6,#221a0c);border:1px solid light-dark(#f1d7a0,#4a3a17);border-radius:12px;padding:16px;margin-top:20px}
@@ -179,16 +180,16 @@ textarea{width:100%;min-height:140px;border-radius:10px;border:1px solid var(--l
   <button id="undo">Desfazer último bipe</button>
   <button class="primary" id="copy">Copiar resumo</button>
  </div>
- <p class="note">Nada vai para o Bling automaticamente. O gestor finaliza a contagem e registra o pedido de envio no painel que aparece aqui; o lançamento no Bling é feito pelo Claude, no chat, só depois de vocês confirmarem o resumo. Sem avaria entra no depósito Geral; com avaria, no depósito Avarias.</p>
+ <p class="note">Nada vai para o Bling automaticamente. O gestor finaliza a contagem, marca os SKUs no painel “Subir ao Bling”, confere o resumo e confirma. Sem avaria entra no depósito Geral; com avaria, no depósito Avarias.</p>
 </div></section>
 
 <div id="auth" class="ov on" role="dialog" aria-modal="true" aria-label="Entrar"><div class="box">
  <h2 style="margin-top:0">Conferência de recebimento · WeMova</h2>
- <div id="aLogin" hidden><p>Digite o PIN para entrar.</p><form id="aF" autocomplete="off"><input id="aPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="PIN"><div class="acts" style="margin-top:12px"><button class="primary" type="submit">Entrar</button></div></form><p class="note">PIN da equipe: bipar e salvar. PIN do gestor: também finaliza, reabre, exclui lotes e pede o envio ao Bling.</p></div>
+ <div id="aLogin" hidden><p>Digite o PIN para entrar.</p><form id="aF" autocomplete="off"><input id="aPin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="PIN"><div class="acts" style="margin-top:12px"><button class="primary" type="submit">Entrar</button></div></form><p class="note">PIN da equipe: bipar e salvar. PIN do gestor: também finaliza, reabre, exclui lotes e sobe ao Bling.</p></div>
  <div id="aSetup" hidden><p><b>Primeiro acesso.</b> Defina os dois PINs. Eles ficam guardados de forma cifrada; nem o Claude vê.</p><form id="aSF" autocomplete="off">
   <label>Código de primeiro acesso (passado pelo Claude)<input id="aCode" autocomplete="off" placeholder="XXXX-XXXX"></label>
   <label>PIN da equipe (bipar e salvar)<input id="aPe" type="password" inputmode="numeric" autocomplete="new-password"></label>
-  <label>PIN do gestor (finalizar, reabrir, excluir, pedir envio)<input id="aPg" type="password" inputmode="numeric" autocomplete="new-password"></label>
+  <label>PIN do gestor (finalizar, reabrir, excluir, subir ao Bling)<input id="aPg" type="password" inputmode="numeric" autocomplete="new-password"></label>
   <label>Repita o PIN do gestor<input id="aPg2" type="password" inputmode="numeric" autocomplete="new-password"></label>
   <div class="acts" style="margin-top:14px"><button class="primary" type="submit">Salvar PINs e entrar</button></div></form></div>
  <p id="aMsg" class="note" role="status"></p>
@@ -281,8 +282,8 @@ function renderLote(){
  if(M.status==='aberta'&&!M.rec){$('scan').classList.remove('av');$('last').className='last';$('last').innerHTML='<div class="q">1º</div><div><div class="n">Antes de bipar, prepare o recebimento</div><div class="m" style="margin-top:8px"><button id="prep" style="background:#fff;color:#10201c;border:0">Informar recebimento e peças</button></div></div>';$('prep').onclick=()=>openSetup('cur')}
  $('code').placeholder=!M.rec&&M.status==='aberta'?'Prepare o recebimento para liberar a bipagem':lk?(M.status==='solicitada'?'Lote travado: aguardando envio ao Bling':'Lote já enviado ao Bling'):'Bipe (conta sozinho) ou digite o SKU e Enter';
  const anySent=Object.values(S.sent||{}).some(o=>Object.values(o).some(x=>x&&x.st!=='erro'));
- $('lockMsg').innerHTML=(M.status==='solicitada'?'<div class="alert w"><b>Contagem finalizada em '+esc(fmt(M.solicitadoEm))+'.</b> '+(anySent?'Parte já foi enviada ao Bling; peça o restante no painel abaixo.':'Nada foi enviado ao Bling ainda. Peça o envio por produto ou tudo no painel abaixo.')+(anySent?'':' Precisa corrigir algo? <button id="reopen" style="min-height:36px;margin-left:6px">Reabrir lote</button>')+'</div>':M.status==='enviada'?'<div class="alert i"><b>Lote enviado ao Bling em '+esc(fmt(M.enviadoEm))+'.</b> '+esc(M.obsEnvio||'')+'</div>':'')+sendPanel();
- if(M.status==='aberta'&&M.rec){const fo=foraList();if(fo.length)$('lockMsg').innerHTML='<div class="alert w"><b>'+fo.reduce((a,r)=>a+r.t,0)+' peça(s) bipada(s) fora da pré-seleção:</b> '+esc(fo.map(r=>label(r.p)+' ('+r.t+')').join(', '))+'. Confira se vieram mesmo neste recebimento, ou ajuste a seleção em “Editar recebimento”.</div>'}
+ {const lmH=(M.status==='solicitada'?'<div class="alert w"><b>Contagem finalizada em '+esc(fmt(M.solicitadoEm))+'.</b> '+(anySent?'Parte já está no Bling; suba o restante no painel abaixo.':'Nada foi enviado ao Bling ainda. Marque os SKUs no painel abaixo e clique em Subir selecionados.')+(anySent?'':' Precisa corrigir algo? <button id="reopen" style="min-height:36px;margin-left:6px">Reabrir lote</button>')+'</div>':M.status==='enviada'?'<div class="alert i"><b>Lote enviado ao Bling em '+esc(fmt(M.enviadoEm))+'.</b> '+esc(M.obsEnvio||'')+'</div>':'')+sendPanel();if($('lockMsg').__h!==lmH){$('lockMsg').innerHTML=lmH;$('lockMsg').__h=lmH}}
+ if(M.status==='aberta'&&M.rec){const fo=foraList();if(fo.length){$('lockMsg').__h=null;$('lockMsg').innerHTML='<div class="alert w"><b>'+fo.reduce((a,r)=>a+r.t,0)+' peça(s) bipada(s) fora da pré-seleção:</b> '+esc(fo.map(r=>label(r.p)+' ('+r.t+')').join(', '))+'. Confira se vieram mesmo neste recebimento, ou ajuste a seleção em “Editar recebimento”.</div>'}}
  const rb=$('reopen');if(rb)rb.onclick=()=>PAPEL!=='gestor'?needGestor('Só o gestor reabre um lote.',()=>$('reopen')&&$('reopen').click()):ask('Reabrir o lote?','<p>O pedido de envio é cancelado e o lote volta a aceitar bipes.</p>',()=>{M.status='aberta';delete M.solicitadoEm;save();render()});
 }
 
@@ -465,8 +466,8 @@ $('btnSend').onclick=()=>{if(locked())return;if(PAPEL!=='gestor'){needGestor('S�
  if(T.ok+T.av===0){ask('Lote vazio','<p>Bipe as peças antes de solicitar o envio.</p>',()=>{});$('dYes').style.display='none';return}
  if(T.un>0){ask('Há códigos não encontrados','<p>Este lote tem '+T.un+' peça(s) com código não encontrado no Bling. Vincule cada código a um produto (ou descarte) antes de solicitar o envio.</p>',()=>{});$('dYes').style.display='none';return}
  const its=items();const fo=foraList(),fa=faltaBipar();const wr=(fo.length?'<div class="alert w"><b>Fora da pré-seleção:</b> '+esc(fo.map(r=>label(r.p)+' ('+r.t+')').join(', '))+'</div>':'')+(fa.length?'<div class="alert w"><b>Selecionados e não bipados ('+fa.length+'):</b> '+esc(fa.map(label).join(', '))+'</div>':'');
- ask('Finalizar a contagem?',wr+'<p>Confira o que será lançado <b>quando você confirmar o envio</b>:</p><table class="sumt"><tr><td>Sem avaria → depósito <b>Geral</b></td><td class="num"><b>'+T.ok+'</b> peças</td></tr><tr><td>Com avaria → depósito <b>Avarias</b></td><td class="num"><b>'+T.av+'</b> peças</td></tr><tr><td>Produtos diferentes</td><td class="num">'+its.length+'</td></tr></table><p class="note">Ao confirmar, o lote é travado e fica “Aguardando envio ao Bling”. <b>Nada é lançado agora.</b> Depois o gestor pede o envio (por produto ou tudo) no painel que aparece, e o Claude lança no Bling só depois de vocês confirmarem o resumo no chat.</p>',()=>{M.status='solicitada';M.solicitadoEm=Date.now();save();render();
-  $('last').innerHTML='<div class="q">✓</div><div><div class="n">Contagem finalizada</div><div class="m">Agora peça o envio no painel “Pedir envio ao Bling” logo abaixo.</div></div>'})};
+ ask('Finalizar a contagem?',wr+'<p>Confira o que será lançado <b>quando você confirmar o envio</b>:</p><table class="sumt"><tr><td>Sem avaria → depósito <b>Geral</b></td><td class="num"><b>'+T.ok+'</b> peças</td></tr><tr><td>Com avaria → depósito <b>Avarias</b></td><td class="num"><b>'+T.av+'</b> peças</td></tr><tr><td>Produtos diferentes</td><td class="num">'+its.length+'</td></tr></table><p class="note">Ao confirmar, o lote é travado e fica “Aguardando envio ao Bling”. <b>Nada é lançado agora.</b> Depois o gestor escolhe os SKUs no painel “Subir ao Bling” e só lança depois de confirmar o resumo.</p>',()=>{M.status='solicitada';M.solicitadoEm=Date.now();save();render();
+  $('last').innerHTML='<div class="q">✓</div><div><div class="n">Contagem finalizada</div><div class="m">Agora marque os SKUs no painel “Subir ao Bling” logo abaixo.</div></div>'})};
 $('copy').onclick=async()=>{const T=totals(),its=items();const txt='Conferência — '+M.nome+' ('+STATUS[M.status]+')\nTotal: '+(T.ok+T.av+T.un)+' peças | sem avaria: '+T.ok+' | com avaria: '+T.av+' | não encontradas: '+T.un+'\n\nSKU;Produto;Sem avaria;Com avaria\n'+its.map(i=>(i.sku||'sem SKU')+';'+i.nome+';'+i.ok+';'+i.avaria).join('\n');
  try{await navigator.clipboard.writeText(txt);$('copy').textContent='Copiado!'}catch(e){$('copy').textContent='Não foi possível copiar'}setTimeout(()=>$('copy').textContent='Copiar resumo',1800);if(!locked())$('code').focus()};
 
@@ -527,32 +528,49 @@ async function exportDocx(){const b=$('rDoc'),L0='Baixar Word';if(!RM)return;b.t
   window.__lastDocx=blob;await saveFile(fname('docx'),blob,b,L0)}catch(e){b.textContent='Erro ao gerar Word';setTimeout(()=>b.textContent=L0,2500)}}
 $('rPdf').onclick=exportPdf;$('rDoc').onclick=exportDocx;
 
-/* pedido de envio ao Bling: a tela só registra o pedido; o lançamento é feito pelo Claude, no chat, com confirmação */
+/* subir ao Bling: o gestor escolhe os SKUs, confere o resumo e confirma; a função bling-sync lança a entrada de estoque */
 function partsOf(id){const c=S.c['p:'+id]||{ok:0,av:0};const s=(S.sent||{})[id]||{};return[['ok',c.ok],['av',c.av]].filter(x=>x[1]>0).map(([k,q])=>({k,q,s:s[k]||null}))}
 const pend=x=>!x.s||x.s.st==='erro';
+let SEL=new Set(),SENDING=false;
 function sendIds(){return Object.keys(S.c).filter(k=>k.startsWith('p:')&&S.c[k].ok+S.c[k].av>0).map(k=>+k.slice(2)).filter(id=>BYID.get(id))}
-function stTxt(x,id){if(!x)return'';if(x.s&&x.s.st==='ok')return'<span class="d-ok">enviado '+esc(fmt(x.s.em))+'</span>';if(x.s&&x.s.st==='verificar')return'<span class="d-pos">conferir no Bling</span>';
- const er=x.s&&x.s.st==='erro'?'<span class="d-neg">erro</span> ':'';return er+(SENDREQ[id]?'<span class="d-pos">pedido '+esc(fmt(SENDREQ[id]))+'</span>':'<span class="note">pendente</span>')}
+function openIds(){return sendIds().filter(id=>partsOf(id).some(pend))}
+function stTxt(x){if(!x)return'';const s=x.s;if(s&&s.st==='ok')return'<span class="d-ok">no Bling ✓ '+esc(fmt(s.em))+'</span>';
+ if(s&&s.st==='verificar')return'<span class="d-pos">conferir no Bling</span>';
+ if(s&&s.st==='enviando')return Date.now()-(s.em||0)>300000?'<span class="d-pos">conferir no Bling</span>':'<span class="d-pos">enviando…</span>';
+ if(s&&s.st==='erro')return'<span class="d-neg">não entrou</span>';return'<span class="note">pendente</span>'}
 function sendPanel(){if(M.status!=='solicitada'&&M.status!=='enviada')return'';const ids=sendIds();if(!ids.length)return'';
- const open=ids.filter(id=>partsOf(id).some(pend));const notReq=open.filter(id=>!SENDREQ[id]),req=open.filter(id=>SENDREQ[id]);
- return '<div class="unk" style="background:var(--card);border-color:var(--line)"><div class="bar"><h2 style="margin:0">Pedir envio ao Bling</h2>'+(notReq.length&&M.status==='solicitada'?'<button class="send" data-reqall="1">Pedir envio de tudo</button>':'')+'</div>'+
- '<p class="note" style="margin-top:-4px">Entrada de estoque por produto: sem avaria no depósito Geral, com avaria no depósito Avarias. Aqui o gestor só registra o pedido. O lançamento no Bling é feito pelo Claude, no chat, depois que vocês confirmarem o resumo.</p>'+
- (req.length?'<div class="alert i"><b>'+req.length+' produto(s) com envio pedido.</b> Para lançar, escreva no chat do Claude: <b>“envie os pedidos da conferência '+esc(M.nome)+'”</b>. O Claude mostra o resumo e só lança depois do seu ok.</div>':'')+
- '<table class="stack"><thead><tr><th>Peça</th><th>SKU</th><th class="num">→ Geral</th><th>Situação</th><th class="num">→ Avarias</th><th>Situação</th><th></th></tr></thead><tbody>'+
+ const open=openIds();SEL.forEach(id=>{if(!open.includes(id))SEL.delete(id)});const can=M.status==='solicitada'&&!SENDING;
+ const all=open.length&&open.every(id=>SEL.has(id));
+ return '<div class="unk sendp" style="background:var(--card);border-color:var(--line)"><div class="bar"><h2 style="margin:0">Subir ao Bling</h2>'+
+ (can&&open.length?'<span style="display:flex;gap:8px;flex-wrap:wrap"><button data-selbtn="1">'+(all?'Desmarcar todos':'Marcar todos')+'</button><button data-upall="1">Subir tudo ('+open.length+')</button><button class="send" data-upsel="1"'+(SEL.size?'':' disabled')+'>Subir selecionados'+(SEL.size?' ('+SEL.size+')':'')+'</button></span>':'')+(SENDING?'<b>Enviando ao Bling…</b>':'')+'</div>'+
+ '<p class="note" style="margin-top:-4px">Marque um ou mais SKUs e clique em <b>Subir selecionados</b>. Antes de lançar aparece o resumo para o gestor confirmar. Entrada de estoque: sem avaria no depósito Geral; com avaria no depósito Avarias.</p>'+
+ '<table class="stack"><thead><tr><th>'+(can&&open.length?'<input type="checkbox" data-selall="1" aria-label="Selecionar todos"'+(all?' checked':'')+' style="width:20px;height:20px">':'')+'</th><th>Peça</th><th>SKU</th><th class="num">→ Geral</th><th>Situação</th><th class="num">→ Avarias</th><th>Situação</th></tr></thead><tbody>'+
  ids.map(id=>{const p=BYID.get(id),ps=partsOf(id),ok=ps.find(x=>x.k==='ok'),av=ps.find(x=>x.k==='av');const pe=ps.some(pend);
-  return '<tr><td>'+esc(label(p))+'</td><td class="sku">'+esc(p.sku||'sem SKU')+'</td><td class="num">'+(ok?ok.q:'—')+'</td><td>'+stTxt(ok,id)+(ok&&ok.s&&ok.s.msg?'<div class="note">'+esc(ok.s.msg)+'</div>':'')+'</td><td class="num '+(av?'avn':'')+'">'+(av?av.q:'—')+'</td><td>'+stTxt(av,id)+(av&&av.s&&av.s.msg?'<div class="note">'+esc(av.s.msg)+'</div>':'')+'</td><td>'+(M.status==='solicitada'&&pe?(SENDREQ[id]?'<button data-unreq="'+id+'">Cancelar pedido</button>':'<button data-req="'+id+'">Pedir envio</button>'):'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
-function pedir(ids){if(PAPEL!=='gestor'){needGestor('Só o gestor pede o envio ao Bling.',()=>pedir(ids));return}
+  return '<tr'+(SEL.has(id)?' style="background:rgba(6,38,63,.06)"':'')+'><td>'+(can&&pe?'<input type="checkbox" data-sel="'+id+'" aria-label="Selecionar '+esc(p.sku||'')+'"'+(SEL.has(id)?' checked':'')+' style="width:20px;height:20px">':'')+'</td><td>'+esc(label(p))+'</td><td class="sku">'+esc(p.sku||'sem SKU')+'</td><td class="num">'+(ok?ok.q:'—')+'</td><td>'+stTxt(ok)+(ok&&ok.s&&ok.s.msg?'<div class="note">'+esc(ok.s.msg)+'</div>':'')+'</td><td class="num '+(av?'avn':'')+'">'+(av?av.q:'—')+'</td><td>'+stTxt(av)+(av&&av.s&&av.s.msg?'<div class="note">'+esc(av.s.msg)+'</div>':'')+'</td></tr>'}).join('')+'</tbody></table></div>'}
+function subir(ids){if(PAPEL!=='gestor'){needGestor('Só o gestor sobe ao Bling.',()=>subir(ids));return}
  const todo=ids.map(id=>({id,ps:partsOf(id).filter(pend)})).filter(t=>t.ps.length);if(!todo.length)return;
  const sum=k=>todo.reduce((a,t)=>a+t.ps.filter(x=>x.k===k).reduce((b,x)=>b+x.q,0),0),tOk=sum('ok'),tAv=sum('av');
- ask('Pedir envio ao Bling?','<table class="sumt"><tr><td>Lote</td><td><b>'+esc(M.nome)+'</b></td></tr><tr><td>Operação</td><td>Entrada de estoque</td></tr><tr><td>Sem avaria → <b>Geral</b></td><td class="num"><b>'+tOk+'</b> peças</td></tr>'+(tAv?'<tr><td>Com avaria → <b>Avarias</b></td><td class="num"><b>'+tAv+'</b> peças</td></tr>':'')+'<tr><td>Produtos</td><td class="num">'+todo.length+'</td></tr></table>'+
+ ask('Subir ao Bling agora?','<table class="sumt"><tr><td>Lote</td><td><b>'+esc(M.nome)+'</b></td></tr><tr><td>Operação</td><td>Entrada de estoque</td></tr><tr><td>Sem avaria → <b>Geral</b></td><td class="num"><b>'+tOk+'</b> peças</td></tr>'+(tAv?'<tr><td>Com avaria → <b>Avarias</b></td><td class="num"><b>'+tAv+'</b> peças</td></tr>':'')+'<tr><td>SKUs</td><td class="num">'+todo.length+'</td></tr></table>'+
   '<table class="stack"><thead><tr><th>Peça</th><th>SKU</th><th class="num">Geral</th><th class="num">Avarias</th></tr></thead><tbody>'+todo.map(t=>{const p=BYID.get(t.id),o=t.ps.find(x=>x.k==='ok'),a=t.ps.find(x=>x.k==='av');return'<tr><td>'+esc(label(p))+'</td><td class="sku">'+esc(p.sku||'sem SKU')+'</td><td class="num">'+(o?o.q:'—')+'</td><td class="num">'+(a?a.q:'—')+'</td></tr>'}).join('')+'</tbody></table>'+
-  '<p class="note"><b>Nada é lançado agora.</b> Fica registrado como pedido. Depois, no chat do Claude, peça para enviar: ele mostra este resumo e só lança no Bling depois do seu ok.</p>',
-  async()=>{try{const r=await rpc('app_pedir_envio',{p_token:TOKEN,p_lote:M.id,p_produtos:todo.map(t=>t.id)});if(r.erro){aviso(r.erro==='so_gestor'?'Só o gestor pede o envio.':'O lote precisa estar com a contagem finalizada.');return}
-   todo.forEach(t=>SENDREQ[t.id]=Date.now());render();kick()}catch(e){if(e.code!=='sessao')aviso('Sem conexão: o pedido não foi registrado. Tente de novo.')}});$('dYes').textContent='Registrar pedido'}
-async function cancelarPedido(id){if(PAPEL!=='gestor'){needGestor('Só o gestor cancela um pedido de envio.',()=>cancelarPedido(id));return}
- try{const r=await rpc('app_cancelar_pedido',{p_token:TOKEN,p_lote:M.id,p_produtos:[id]});if(r.erro){aviso('Só o gestor cancela pedidos.');return}delete SENDREQ[id];render();kick()}catch(e){if(e.code!=='sessao')aviso('Sem conexão: o pedido não foi cancelado.')}}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-req],[data-reqall],[data-unreq]');if(!b||M.status!=='solicitada')return;
- if(b.dataset.reqall)pedir(sendIds());else if(b.dataset.req)pedir([+b.dataset.req]);else cancelarPedido(+b.dataset.unreq)});
+  '<div class="alert w"><b>Ao confirmar, a entrada é lançada no Bling na hora.</b> Para desfazer, só lançando uma saída no próprio Bling.</div>',
+  ()=>enviarBling(todo));$('dYes').textContent='Subir agora ao Bling'}
+async function enviarBling(todo){if(SENDING)return;SENDING=true;render();let r=null,fail='';
+ try{r=await fnCall({acao:'enviar',lote:M.id,itens:todo.flatMap(t=>t.ps.map(x=>({pid:t.id,k:x.k})))})}catch(e){if(e.code==='sessao'){SENDING=false;render();return}fail='rede'}
+ SENDING=false;SEL.clear();lastFull=0;try{await pull()}catch(e){}render();
+ if(fail){aviso('A conexão caiu durante o envio. Recarregue a página e veja a situação de cada SKU: o que ficar “conferir no Bling” precisa ser olhado no Bling antes de subir de novo.');return}
+ if(r.erro){aviso(r.erro==='so_gestor'?'Só o gestor sobe ao Bling.':r.erro==='status_invalido'?'Finalize a contagem antes de subir ao Bling.':r.erro==='nao_conectado'||r.erro==='reconectar'?'O acesso ao Bling precisa ser conectado de novo: clique em “Atualizar SKUs do Bling” e depois em “Conectar o Bling”.':'Não deu para subir agora: '+(r.msg||r.erro)+'.');return}
+ const res=r.res||[],ok=res.filter(x=>x.st==='ok'),bad=res.filter(x=>x.st!=='ok');
+ const nm=x=>{const p=BYID.get(+x.pid);return(p?label(p)+' ('+(p.sku||'sem SKU')+')':x.pid)+(x.k==='av'?' · com avaria':'')};
+ ask('Resultado do envio ao Bling',(ok.length?'<p><b>'+ok.reduce((a,x)=>a+x.q,0)+' peças entraram no Bling</b> ('+ok.length+' lançamento(s)).</p>':'')+
+  (bad.length?'<div class="alert w"><b>'+bad.length+' não entraram:</b><br>'+bad.map(x=>esc(nm(x))+': '+esc(x.msg||x.st)).join('<br>')+'</div>':'')+
+  (!res.length?'<p>Nada foi lançado: os SKUs escolhidos já estavam enviados ou em envio.</p>':'')+(r.fechado?'<div class="alert i">Tudo deste lote está no Bling. O lote foi marcado como enviado.</div>':''),()=>{});
+ $('dYes').style.display='none';$('dNo').textContent='Fechar'}
+document.addEventListener('change',e=>{const c=e.target;if(!c.matches||M.status!=='solicitada')return;
+ if(c.matches('[data-sel]')){const id=+c.dataset.sel;c.checked?SEL.add(id):SEL.delete(id);render()}
+ else if(c.matches('[data-selall]')){const o=openIds();if(c.checked)o.forEach(id=>SEL.add(id));else SEL.clear();render()}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-upall],[data-upsel],[data-selbtn]');if(!b||M.status!=='solicitada'||SENDING)return;
+ if(b.dataset.selbtn){const o=openIds();if(o.every(id=>SEL.has(id)))SEL.clear();else o.forEach(id=>SEL.add(id));render();return}
+ subir(b.dataset.upall?openIds():[...SEL])});
 
 
 $('btnExp').onclick=()=>$('btnRel').click();
